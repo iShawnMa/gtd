@@ -1,0 +1,648 @@
+"use client";
+
+import { useCallback, useEffect, useRef, useState } from "react";
+import Link from "next/link";
+import { apiUrl } from "@/lib/api";
+import {
+  MAX_MINUTES,
+  MIN_MINUTES,
+  PRESET_MINUTES,
+  STATUS_LABEL,
+  clampMinutes,
+  dateLabel,
+  fmtClock,
+  hhmm,
+  splitReasons,
+  type Pomodoro,
+  type PomodoroStats,
+  type PomodoroStatus,
+} from "@/lib/pomodoro";
+import { InterruptSheet } from "./InterruptSheet";
+import { useDocumentTitle } from "@/lib/useDocumentTitle";
+
+const LS_ACTIVE = "gtd.pomo.current";
+const LS_MINUTES = "gtd.pomo.minutes";
+
+type Active = {
+  id: string;
+  startedAt: string;
+  endsAt: string;
+  plannedMin: number;
+  label: string;
+};
+
+type RangeKey = "today" | "7d" | "all";
+
+const RANGE_LABEL: Record<RangeKey, string> = {
+  today: "今日",
+  "7d": "近 7 天",
+  all: "全部",
+};
+
+function rangeParams(range: RangeKey): { from?: string; to?: string } {
+  const now = new Date();
+  if (range === "today") {
+    const start = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    return {
+      from: start.toISOString(),
+      to: new Date(start.getTime() + 86_400_000 - 1).toISOString(),
+    };
+  }
+  if (range === "7d") {
+    const start = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    start.setDate(start.getDate() - 6);
+    return {
+      from: start.toISOString(),
+      to: new Date(now.getTime() + 3_600_000).toISOString(),
+    };
+  }
+  return {};
+}
+
+function writeStoredActive(a: Active | null) {
+  try {
+    if (a) localStorage.setItem(LS_ACTIVE, JSON.stringify(a));
+    else localStorage.removeItem(LS_ACTIVE);
+  } catch {
+    // 隐私模式禁用 localStorage 时忽略
+  }
+}
+
+/** 结束时响两下，不依赖任何外部音频文件 */
+function beep() {
+  try {
+    const Ctx = window.AudioContext;
+    if (!Ctx) return;
+    const ctx = new Ctx();
+    [0, 0.34].forEach((offset) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = "sine";
+      osc.frequency.value = 880;
+      gain.gain.setValueAtTime(0.0001, ctx.currentTime + offset);
+      gain.gain.exponentialRampToValueAtTime(0.22, ctx.currentTime + offset + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + offset + 0.26);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(ctx.currentTime + offset);
+      osc.stop(ctx.currentTime + offset + 0.3);
+    });
+    window.setTimeout(() => void ctx.close(), 1200);
+  } catch {
+    // 浏览器策略拒绝自动播放时静默
+  }
+}
+
+export function PomodoroPage() {
+  const [owners, setOwners] = useState<string[]>([]);
+  const [ownerFilter, setOwnerFilter] = useState<string | null>(null);
+  const [minutes, setMinutes] = useState(() => {
+    if (typeof window === "undefined") return 30;
+    const saved = Number(localStorage.getItem(LS_MINUTES));
+    return saved >= MIN_MINUTES && saved <= MAX_MINUTES ? saved : 30;
+  });
+  const [customText, setCustomText] = useState("");
+  const [label, setLabel] = useState("");
+  const [active, setActive] = useState<Active | null>(null);
+  const [now, setNow] = useState(() => Date.now());
+  const [skewMs, setSkewMs] = useState(0);
+  const [records, setRecords] = useState<Pomodoro[]>([]);
+  const [stats, setStats] = useState<PomodoroStats | null>(null);
+  const [range, setRange] = useState<RangeKey>("today");
+  const [sheet, setSheet] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<string | null>(null);
+
+  // 服务端与本地时钟的偏差：只在事件/异步回调里写，渲染只读 skewMs
+  const skewRef = useRef(0);
+  const finishingRef = useRef(false);
+
+  useEffect(() => {
+    void (async () => {
+      try {
+        const res = await fetch(apiUrl("/api/state"), { cache: "no-store" });
+        if (!res.ok) return;
+        const data = (await res.json()) as { state?: { owners?: string[] } | null };
+        setOwners(data.state?.owners ?? []);
+      } catch {
+        // 人员列表拿不到不影响计时
+      }
+    })();
+  }, []);
+
+  useEffect(() => {
+    const tick = () => setNow(Date.now());
+    const id = window.setInterval(tick, 250);
+    window.addEventListener("focus", tick);
+    document.addEventListener("visibilitychange", tick);
+    return () => {
+      window.clearInterval(id);
+      window.removeEventListener("focus", tick);
+      document.removeEventListener("visibilitychange", tick);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!msg) return;
+    const t = window.setTimeout(() => setMsg(null), 3000);
+    return () => window.clearTimeout(t);
+  }, [msg]);
+
+  const reload = useCallback(async () => {
+    const params = new URLSearchParams();
+    const { from, to } = rangeParams(range);
+    if (from) params.set("from", from);
+    if (to) params.set("to", to);
+    if (ownerFilter) params.set("owner", ownerFilter);
+    params.set("limit", "60");
+    try {
+      const res = await fetch(apiUrl(`/api/pomodoros?${params.toString()}`), {
+        cache: "no-store",
+      });
+      if (!res.ok) {
+        if (res.status === 401) setMsg("登录已失效，请重新登录");
+        return;
+      }
+      const data = (await res.json()) as {
+        items: Pomodoro[];
+        stats: PomodoroStats;
+        running: Pomodoro | null;
+        serverNow: string;
+      };
+      skewRef.current = Date.parse(data.serverNow) - Date.now();
+      setRecords(data.items ?? []);
+      setStats(data.stats ?? null);
+
+      if (data.running) {
+        const next: Active = {
+          id: data.running.id,
+          startedAt: data.running.startedAt,
+          endsAt: data.running.endsAt,
+          plannedMin: data.running.plannedMin,
+          label: data.running.label,
+        };
+        setActive(next);
+        writeStoredActive(next);
+      } else {
+        setActive(null);
+        writeStoredActive(null);
+      }
+    } catch {
+      // 断网时保留本地视图
+    }
+  }, [range, ownerFilter]);
+
+  useEffect(() => {
+    // 放到下一轮事件循环，避免在 effect 内同步触发级联渲染
+    const t = window.setTimeout(() => void reload(), 0);
+    return () => window.clearTimeout(t);
+  }, [reload]);
+
+  const finish = useCallback(
+    async (status: PomodoroStatus, reason?: string, note?: string) => {
+      if (!active) return;
+      const elapsedSec = Math.round(
+        (Date.now() + skewRef.current - Date.parse(active.startedAt)) / 1000,
+      );
+      setBusy(true);
+      try {
+        const res = await fetch(apiUrl(`/api/pomodoros/${active.id}`), {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            status,
+            reason: reason ?? null,
+            note: note ?? null,
+            focusSec: status === "cancelled" ? 0 : elapsedSec,
+          }),
+        });
+        if (!res.ok) {
+          const data = (await res.json().catch(() => ({}))) as { error?: string };
+          setMsg(data.error ?? "保存番茄记录失败");
+        } else if (status === "completed") {
+          beep();
+          setMsg("番茄完成，休息一下");
+        } else if (status === "interrupted") {
+          setMsg("已记录打断原因");
+        }
+      } catch {
+        setMsg("网络异常，番茄未能保存");
+      } finally {
+        setBusy(false);
+      }
+      setActive(null);
+      writeStoredActive(null);
+      void reload();
+    },
+    [active, reload],
+  );
+
+  // 到点自动完成（用绝对时间判断，切标签/休眠都不漂）
+  useEffect(() => {
+    if (!active || finishingRef.current) return;
+    if (now + skewRef.current < Date.parse(active.endsAt)) return;
+    finishingRef.current = true;
+    void finish("completed").finally(() => {
+      finishingRef.current = false;
+    });
+  }, [active, now, finish]);
+
+  async function start() {
+    if (busy) return;
+    setBusy(true);
+    try {
+      const res = await fetch(apiUrl("/api/pomodoros"), {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ plannedMin: minutes, owner: ownerFilter, label }),
+      });
+      const data = (await res.json()) as {
+        record?: Pomodoro;
+        running?: Pomodoro | null;
+        serverNow?: string;
+        error?: string;
+      };
+      if (res.status === 409 && data.running) {
+        const next: Active = {
+          id: data.running.id,
+          startedAt: data.running.startedAt,
+          endsAt: data.running.endsAt,
+          plannedMin: data.running.plannedMin,
+          label: data.running.label,
+        };
+        setActive(next);
+        writeStoredActive(next);
+        setMsg("已恢复进行中的番茄");
+        await reload();
+        return;
+      }
+      if (!res.ok || !data.record) {
+        setMsg(data.error ?? "开始失败");
+        return;
+      }
+      if (data.serverNow) {
+        skewRef.current = Date.parse(data.serverNow) - Date.now();
+        setSkewMs(skewRef.current);
+      }
+      const next: Active = {
+        id: data.record.id,
+        startedAt: data.record.startedAt,
+        endsAt: data.record.endsAt,
+        plannedMin: data.record.plannedMin,
+        label: data.record.label,
+      };
+      setActive(next);
+      writeStoredActive(next);
+      setLabel("");
+      localStorage.setItem(LS_MINUTES, String(minutes));
+      await reload();
+    } catch {
+      setMsg("网络异常，无法开始");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function applyCustom() {
+    if (!customText.trim()) return;
+    const v = clampMinutes(Number(customText));
+    setMinutes(v);
+    setCustomText("");
+    localStorage.setItem(LS_MINUTES, String(v));
+  }
+
+  const totalSec = (active?.plannedMin ?? minutes) * 60;
+  const remainSec = active
+    ? Math.max(0, (Date.parse(active.endsAt) - (now + skewMs)) / 1000)
+    : totalSec;
+  const progress = active ? Math.min(1, 1 - remainSec / Math.max(1, totalSec)) : 0;
+
+  // 番茄进行中时标题栏按秒倒计时，切到别的标签页也能看见剩余时间
+  useDocumentTitle(active ? `${fmtClock(remainSec)} · 番茄钟` : "番茄钟");
+
+  return (
+    <div className="flex h-screen flex-col overflow-hidden bg-paper text-ink">
+      <header className="flex shrink-0 flex-wrap items-center gap-3 border-b border-line bg-panel px-4 py-3">
+        <span className="text-[22.5px] font-semibold tracking-tight">番茄钟</span>
+        <span className="text-[15px] tracking-[0.18em] text-faint">FOCUS</span>
+        {msg && (
+          <span className="rounded-full bg-accent-soft px-2.5 py-1 text-[16.5px] text-accent">
+            {msg}
+          </span>
+        )}
+        <div className="ml-auto flex items-center gap-2">
+          {owners.length > 0 && (
+            <select
+              aria-label="番茄所属人"
+              value={ownerFilter ?? ""}
+              onChange={(e) => setOwnerFilter(e.target.value || null)}
+              className="rounded-lg border border-line bg-panel px-2.5 py-1.5 text-[16.5px] text-ink outline-none focus:border-accent/50"
+            >
+              <option value="">所有人</option>
+              {owners.map((name) => (
+                <option key={name} value={name}>
+                  {name}
+                </option>
+              ))}
+            </select>
+          )}
+          <Link
+            href="/"
+            className="rounded-lg border border-line px-3 py-1.5 text-[16.5px] text-ink-soft transition hover:border-accent/40 hover:text-accent"
+          >
+            返回时间账本
+          </Link>
+        </div>
+      </header>
+
+      <main className="thin-scroll min-h-0 flex-1 overflow-y-auto p-4">
+        <div className="mx-auto flex max-w-[1100px] flex-col gap-4 lg:flex-row lg:items-start">
+          {/* 计时区 */}
+          <section className="w-full rounded-2xl border border-line bg-panel p-4 lg:w-[420px] lg:shrink-0">
+            <div className="flex items-center justify-center py-2">
+              <div
+                style={{
+                  background: `conic-gradient(#2f6b57 ${progress * 100}%, #efebe3 0)`,
+                  width: 240,
+                  height: 240,
+                  borderRadius: "50%",
+                }}
+                className="flex items-center justify-center"
+              >
+                <div className="flex h-[212px] w-[212px] flex-col items-center justify-center rounded-full bg-panel">
+                  <span className="num text-[44px] font-medium leading-none tracking-tight">
+                    {fmtClock(remainSec)}
+                  </span>
+                  <span className="mt-2 text-[16.5px] text-muted">
+                    {active ? STATUS_LABEL.running : `${minutes} 分钟`}
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            {active ? (
+              <div className="mt-1">
+                <div className="text-center text-[16.5px] text-muted">
+                  {hhmm(active.startedAt)} – {hhmm(active.endsAt)}
+                  {active.label && <span className="text-ink-soft"> · {active.label}</span>}
+                </div>
+                <div className="mt-4 grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => setSheet(true)}
+                    className="rounded-lg border border-danger/40 bg-danger-soft px-3 py-2 text-[17px] font-medium text-danger transition hover:bg-danger hover:text-white"
+                  >
+                    被打断
+                  </button>
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => {
+                      if (!window.confirm("放弃这个番茄？不会计入完成数和专注时长。")) return;
+                      void finish("cancelled");
+                    }}
+                    className="rounded-lg border border-line px-3 py-2 text-[17px] text-ink-soft transition hover:border-accent/40"
+                  >
+                    放弃
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <div>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {PRESET_MINUTES.map((m) => (
+                    <button
+                      key={m}
+                      type="button"
+                      onClick={() => {
+                        setMinutes(m);
+                        localStorage.setItem(LS_MINUTES, String(m));
+                      }}
+                      className={`num rounded-full border px-3 py-1 text-[17px] transition ${
+                        minutes === m
+                          ? "border-accent/60 bg-accent-soft font-medium text-accent"
+                          : "border-line text-ink-soft hover:border-accent/40 hover:text-accent"
+                      }`}
+                    >
+                      {m} 分
+                    </button>
+                  ))}
+                  <div className="flex items-center gap-1">
+                    <input
+                      value={customText}
+                      onChange={(e) => setCustomText(e.target.value.replace(/[^\d]/g, ""))}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter") applyCustom();
+                      }}
+                      onBlur={applyCustom}
+                      placeholder="自定义"
+                      inputMode="numeric"
+                      aria-label={`自定义时长（${MIN_MINUTES}–${MAX_MINUTES} 分钟）`}
+                      className="num w-[84px] rounded-full border border-line bg-panel px-3 py-1 text-center text-[17px] outline-none placeholder:text-faint focus:border-accent/50"
+                    />
+                    <span className="text-[15px] text-faint">分</span>
+                  </div>
+                </div>
+
+                <label className="mt-3 block">
+                  <span className="mb-1 block text-[16.5px] text-muted">这个番茄做什么（选填）</span>
+                  <input
+                    value={label}
+                    onChange={(e) => setLabel(e.target.value.slice(0, 100))}
+                    placeholder="例如：写 GTD 番茄钟页面"
+                    className="w-full rounded-lg border border-line bg-panel px-3 py-2 text-[18px] outline-none placeholder:text-faint focus:border-accent/50"
+                  />
+                </label>
+
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => void start()}
+                  className="mt-3 w-full rounded-xl bg-accent px-4 py-2.5 text-[19.5px] font-medium text-white transition hover:bg-accent/90 disabled:opacity-60"
+                >
+                  开始 {minutes} 分钟番茄
+                </button>
+              </div>
+            )}
+          </section>
+
+          {/* 统计 + 记录 */}
+          <section className="min-w-0 flex-1">
+            <div className="rounded-2xl border border-line bg-panel p-4">
+              <div className="flex items-center justify-between">
+                <span className="text-[16.5px] font-medium tracking-[0.08em] text-accent">统计</span>
+                <div className="flex gap-1">
+                  {(Object.keys(RANGE_LABEL) as RangeKey[]).map((k) => (
+                    <button
+                      key={k}
+                      type="button"
+                      onClick={() => setRange(k)}
+                      className={`rounded-full border px-2.5 py-0.5 text-[16px] transition ${
+                        range === k
+                          ? "border-accent/50 bg-accent-soft text-accent"
+                          : "border-line text-muted hover:border-accent/40"
+                      }`}
+                    >
+                      {RANGE_LABEL[k]}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
+                <Stat label="完成" value={String(stats?.completed ?? 0)} unit="个" />
+                <Stat label="专注" value={String(stats?.focusMin ?? 0)} unit="分钟" />
+                <Stat label="被打断" value={String(stats?.interrupted ?? 0)} unit="次" tone="danger" />
+                <Stat
+                  label="中断率"
+                  value={stats ? `${Math.round(stats.interruptRate * 100)}` : "0"}
+                  unit="%"
+                />
+              </div>
+
+              {stats && stats.topReasons.length > 0 && (
+                <div className="mt-3 border-t border-softline pt-3">
+                  <span className="text-[16px] text-muted">打断原因 Top</span>
+                  <div className="mt-2 space-y-1.5">
+                    {stats.topReasons.map((r) => {
+                      const max = stats.topReasons[0]?.count || 1;
+                      return (
+                        <div key={r.reason} className="flex items-center gap-2">
+                          <span className="w-[92px] shrink-0 truncate text-[16.5px] text-ink-soft">
+                            {r.reason}
+                          </span>
+                          <div className="h-2 flex-1 rounded-full bg-softline">
+                            <div
+                              className="h-2 rounded-full bg-danger/70"
+                              style={{ width: `${Math.round((r.count / max) * 100)}%` }}
+                            />
+                          </div>
+                          <span className="num w-6 text-right text-[16px] text-muted">{r.count}</span>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+            </div>
+
+            <div className="mt-4 rounded-2xl border border-line bg-panel p-4">
+              <div className="flex items-center justify-between">
+                <span className="text-[16.5px] font-medium tracking-[0.08em] text-ink-soft">
+                  记录
+                </span>
+                <span className="num text-[15px] text-faint">共 {records.length} 条</span>
+              </div>
+
+              {records.length === 0 ? (
+                <p className="mt-4 text-center text-[16.5px] text-faint">
+                  还没有番茄记录，开始第一个吧。
+                </p>
+              ) : (
+                <ul className="mt-2 divide-y divide-softline">
+                  {records.map((r) => (
+                    <RecordRow key={r.id} record={r} showOwner={!ownerFilter} />
+                  ))}
+                </ul>
+              )}
+            </div>
+          </section>
+        </div>
+      </main>
+
+      <InterruptSheet
+        open={sheet}
+        onCancel={() => setSheet(false)}
+        onConfirm={(reason, note) => {
+          setSheet(false);
+          void finish("interrupted", reason, note);
+        }}
+      />
+    </div>
+  );
+}
+
+function Stat({
+  label,
+  value,
+  unit,
+  tone = "default",
+}: {
+  label: string;
+  value: string;
+  unit: string;
+  tone?: "default" | "danger";
+}) {
+  return (
+    <div className="rounded-xl border border-softline bg-paper/50 px-3 py-2">
+      <div className="text-[15px] text-muted">{label}</div>
+      <div className="mt-0.5 flex items-baseline gap-1">
+        <span
+          className={`num text-[22px] font-medium ${
+            tone === "danger" ? "text-danger" : "text-ink"
+          }`}
+        >
+          {value}
+        </span>
+        <span className="text-[15px] text-faint">{unit}</span>
+      </div>
+    </div>
+  );
+}
+
+function RecordRow({ record, showOwner }: { record: Pomodoro; showOwner: boolean }) {
+  const reasons = splitReasons(record.reason);
+  const badge =
+    record.status === "completed"
+      ? "bg-accent-soft text-accent"
+      : record.status === "interrupted"
+        ? "bg-danger-soft text-danger"
+        : "bg-paper text-muted";
+
+  return (
+    <li className="py-2">
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="num shrink-0 text-[16.5px] text-ink-soft">
+          {hhmm(record.startedAt)}–{hhmm(record.endedAt ?? record.endsAt)}
+        </span>
+        <span className={`rounded-full px-2 py-0.5 text-[15px] ${badge}`}>
+          {STATUS_LABEL[record.status]}
+        </span>
+        <span className="num text-[15px] text-muted">
+          {record.status === "cancelled"
+            ? `计划 ${record.plannedMin} 分 · 未计时长`
+            : record.status === "running"
+              ? `计划 ${record.plannedMin} 分 · 计时中`
+              : `专注 ${fmtClock(record.focusSec)} / 计划 ${record.plannedMin} 分`}
+        </span>
+        {showOwner && record.owner && (
+          <span className="rounded-full border border-line px-2 py-0.5 text-[15px] text-ink-soft">
+            {record.owner}
+          </span>
+        )}
+        <span className="ml-auto text-[15px] text-faint">{dateLabel(record.startedAt)}</span>
+      </div>
+
+      {record.label && (
+        <p className="mt-1 truncate text-[16.5px] text-ink-soft">{record.label}</p>
+      )}
+
+      {(reasons.length > 0 || record.reasonNote) && (
+        <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+          {reasons.map((r) => (
+            <span
+              key={r}
+              className="rounded-md bg-danger-soft px-1.5 py-0.5 text-[15px] text-danger"
+            >
+              {r}
+            </span>
+          ))}
+          {record.reasonNote && (
+            <span className="text-[15.5px] text-muted">{record.reasonNote}</span>
+          )}
+        </div>
+      )}
+    </li>
+  );
+}

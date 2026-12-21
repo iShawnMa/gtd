@@ -1,0 +1,59 @@
+@import "tailwindcss";
+
+@theme {
+  --color-paper: #f4f2ed;
+  --color-panel: #ffffff;
+  --color-ink: #1b1d22;
+  --color-ink-soft: #3d4046;
+  --color-muted: #74777d;
+  --color-faint: #9b9e98;
+  --color-line: #e4e1d9;
+  --color-softline: #efebe3;
+  --color-accent: #2f6b57;
+  --color-accent-soft: #e7f0eb;
+  --color-danger: #b4453a;
+  --color-danger-soft: #f8e9e7;
+
+  --font-sans:
+    ui-sans-serif, system-ui, -apple-system, "Segoe UI", "PingFang SC",
+    "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+}
+
+@layer base {
+  html,
+  body {
+    height: 100%;
+  }
+
+  body {
+    background: var(--color-paper);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  button {
+    cursor: pointer;
+  }
+
+  ::selection {
+    background: var(--color-accent-soft);
+  }
+}
+
+.num {
+  font-variant-numeric: tabular-nums;
+}
+
+.thin-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: #d6d2c8 transparent;
+}
+.thin-scroll::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+.thin-scroll::-webkit-scrollbar-thumb {
+  background: #d6d2c8;
+  border-radius: 999px;
+}
