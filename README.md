@@ -1,3 +1,5 @@
+<img src="public/logo.svg" width="88" height="88" alt="时间账本 logo" />
+
 # 时间账本 · GTD 时间利用可视化
 
 以**一天 24 小时横轴**为主视图的 GTD 工具。任务既有状态，也有"占哪段时间"的位置——把待办清单变成一张可读的时间账本，再配一个番茄钟把注意力落在具体时段上。
@@ -200,6 +202,8 @@ npm run dev        # 开发服务
 npm run typecheck  # tsc --noEmit
 npm run lint       # eslint
 ```
+
+提交会跑 `.github/workflows/ci.yml`（Node 22：`npm ci` → typecheck → lint → build）。依赖锁文件的 `resolved` 全部指向官方源 `registry.npmjs.org`，国内拉包慢可临时用 `npm ci --registry=https://registry.npmmirror.com`（不改锁文件）。
 
 > 老浏览器兼容：`scripts/css-legacy-postbuild.cjs` 会在 `next build` 之后把 Tailwind v4 的 `@layer`、`color-mix()`、`oklab()` 降级，目标取自 `package.json` 的 `browserslist`（默认 chrome >= 91）。如果你的用户都是现代浏览器，可以去掉这一步。
 
