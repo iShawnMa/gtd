@@ -2,7 +2,7 @@
   "name": "gtd-time-ledger",
   "version": "0.1.0",
   "private": true,
-  "description": "以 24 小时横轴为主视图的 GTD 时间账本：计划/实际两套时间、时间轴、效率指标与番茄钟，数据存在本地 SQLite。",
+  "description": "GTD with a 24-hour timeline: planned vs. actual times, utilization metrics and a pomodoro timer, backed by a local SQLite file.",
   "keywords": [
     "gtd",
     "todo",
