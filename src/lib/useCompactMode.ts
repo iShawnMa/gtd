@@ -23,7 +23,7 @@ function readMode(): ViewportMode {
   if (typeof window === "undefined") return "auto";
   try {
     const saved = window.localStorage.getItem(STORAGE_KEY);
-    // 换了一台屏幕（比如 PC 上手动选了桌面模式，再到 1024×600 板子上打开）就回到自动判断
+    // 换了屏幕（比如桌面端手动选了宽屏模式，再到 1024×600 的小屏设备上打开）就回到自动判断
     const savedScreen = window.localStorage.getItem(SCREEN_KEY);
     if (savedScreen !== screenSig()) return "auto";
     return saved === "compact" || saved === "wide" ? saved : "auto";

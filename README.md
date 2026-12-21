@@ -20,7 +20,7 @@
 
 ## 快速开始
 
-要求 **Node.js ≥ 22.13**（`node:sqlite` 无需额外 flag；启动时出现 `ExperimentalWarning: SQLite is an experimental feature` 属正常）。
+要求 **Node.js ≥ 22**（本项目在 v22.23.2 上验证）。`node:sqlite` 目前仍是实验特性，启动时打印 `ExperimentalWarning: SQLite is an experimental feature` 属正常；如果你的 Node 版本要求显式开启，启动脚本加 `--experimental-sqlite`。
 
 ```bash
 npm install
@@ -48,6 +48,8 @@ npm start
 | `GTD_DEV_ORIGINS` | 开发期 | 额外放行跨源的局域网地址，逗号分隔 |
 
 > **坑点**：`next dev` / `next build` 会读 `.env.local`，但 **`node server.js`、pm2 启动的 standalone 不会读**。线上必须把 `GTD_PIN`、`GTD_AUTH_SECRET`、`GTD_DATA_DIR` 注入进程环境，否则鉴权静默失效、接口裸奔但界面一切正常。
+
+> ⚠️ **安全**：不设 `GTD_PIN` 时所有接口（含整库覆盖写）对任何能访问端口的人开放，只适合本机开发。对外暴露前请按下文部署章节设好 PIN 与 secret，细节见 [SECURITY.md](SECURITY.md)。
 
 ## 数据
 
@@ -190,6 +192,16 @@ src/lib/server       SQLite 连接读写、会话鉴权、番茄钟服务
 src/store            单一 store（useReducer + Context，300ms 防抖写入）
 scripts              Tailwind v4 → 老浏览器 CSS 降级
 ```
+
+## 开发
+
+```bash
+npm run dev        # 开发服务
+npm run typecheck  # tsc --noEmit
+npm run lint       # eslint
+```
+
+> 老浏览器兼容：`scripts/css-legacy-postbuild.cjs` 会在 `next build` 之后把 Tailwind v4 的 `@layer`、`color-mix()`、`oklab()` 降级，目标取自 `package.json` 的 `browserslist`（默认 chrome >= 91）。如果你的用户都是现代浏览器，可以去掉这一步。
 
 ## License
 

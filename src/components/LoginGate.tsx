@@ -62,7 +62,7 @@ export function LoginGate({ children }: { children: React.ReactNode }) {
     }
   }, [busy, pin]);
 
-  // 实体键盘同样可用（PC 端更快），板子靠下面的数字键
+  // 实体键盘同样可用（桌面端更快），触屏设备用下面的数字键
   useEffect(() => {
     if (status !== "locked") return;
     const onKey = (e: KeyboardEvent) => {

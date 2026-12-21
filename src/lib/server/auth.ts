@@ -7,7 +7,7 @@
 import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 
 export const SESSION_COOKIE = "gtd_session";
-export const SESSION_MAX_AGE = 60 * 60 * 24 * 30; // 30 天，板子登录一次长期有效
+export const SESSION_MAX_AGE = 60 * 60 * 24 * 30; // 30 天，移动端/嵌入式浏览器登录一次长期有效
 
 export function authPin(): string {
   return (process.env.GTD_PIN ?? "").trim();
@@ -56,7 +56,7 @@ export function checkPin(pin: string): boolean {
   return a.length === b.length && a.equals(b);
 }
 
-/** 只有 https（或反代声明 https）时才加 Secure，否则内网 http 板子存不住 cookie */
+/** 只有 https（或反代声明 https）时才加 Secure，否则局域网 http 访问时 cookie 存不住 */
 export function isSecureRequest(req: Request): boolean {
   const proto = req.headers.get("x-forwarded-proto");
   if (proto) return proto.split(",")[0].trim() === "https";

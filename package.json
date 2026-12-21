@@ -2,11 +2,28 @@
   "name": "gtd-time-ledger",
   "version": "0.1.0",
   "private": true,
+  "description": "以 24 小时横轴为主视图的 GTD 时间账本：计划/实际两套时间、时间轴、效率指标与番茄钟，数据存在本地 SQLite。",
+  "keywords": [
+    "gtd",
+    "todo",
+    "time-blocking",
+    "timeline",
+    "pomodoro",
+    "nextjs",
+    "sqlite",
+    "self-hosted"
+  ],
+  "license": "MIT",
+  "author": "Shawn Ma",
+  "engines": {
+    "node": ">=22"
+  },
   "scripts": {
     "dev": "next dev",
     "build": "next build && node scripts/css-legacy-postbuild.cjs",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "typecheck": "tsc --noEmit"
   },
   "browserslist": [
     "chrome >= 91",
