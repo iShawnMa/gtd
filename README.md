@@ -25,6 +25,7 @@
 要求 **Node.js ≥ 22**（本项目在 v22.23.2 上验证）。`node:sqlite` 目前仍是实验特性，启动时打印 `ExperimentalWarning: SQLite is an experimental feature` 属正常；如果你的 Node 版本要求显式开启，启动脚本加 `--experimental-sqlite`。
 
 ```bash
+git clone git@github.com:iShawnMa/gtd.git && cd gtd
 npm install
 npm run dev          # http://localhost:3000
 ```

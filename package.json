@@ -15,6 +15,14 @@
   ],
   "license": "MIT",
   "author": "Shawn Ma",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/iShawnMa/gtd.git"
+  },
+  "homepage": "https://github.com/iShawnMa/gtd#readme",
+  "bugs": {
+    "url": "https://github.com/iShawnMa/gtd/issues"
+  },
   "engines": {
     "node": ">=22"
   },
