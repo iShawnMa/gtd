@@ -11,6 +11,7 @@ import { ListManager } from "./ListManager";
 import { OwnerManager } from "./OwnerManager";
 import { useCompactMode } from "@/lib/useCompactMode";
 import { useDocumentTitle } from "@/lib/useDocumentTitle";
+import { useI18n } from "./I18nProvider";
 import { shiftTime, startOfDayKey, toLocalInput, todayKey } from "@/lib/time";
 
 /** "YYYY-MM-DDTHH:mm" → 当天第几分钟；解析失败返回 null */
@@ -27,6 +28,7 @@ const POINT_TASK_WINDOW_MIN = 30;
 
 export function AppShell() {
   const { state, dispatch, newTask } = useStore();
+  const { t, locale } = useI18n();
   const [dayKey, setDayKey] = useState(() => todayKey());
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [sidebarOpen, setSidebarOpen] = useState(false);
@@ -35,7 +37,7 @@ export function AppShell() {
   const [ownersOpen, setOwnersOpen] = useState(false);
   const [focusTitle, setFocusTitle] = useState(false);
   const [ownerFilter, setOwnerFilter] = useState<string | null>(null);
-  const { compact, modeLabel, cycle } = useCompactMode();
+  const { compact, modeLabelKey, cycle } = useCompactMode();
 
   // 人员名单：持久名单 + 任务里出现过的姓名（防止旧数据里的姓名丢失入口）
   const owners = useMemo(() => {
@@ -90,9 +92,13 @@ export function AppShell() {
   const nowNames = nowTasks.map((t) => t.title.trim());
   useDocumentTitle(
     nowNames.length > 0
-      ? `${nowNames.join(" / ")} · 时间账本`
-      : "时间账本 · GTD 时间利用可视化",
-    { forceScroll: nowNames.length >= 2 && nowNames.join("").length > 12 },
+      ? t("app.docTitleWith", { names: nowNames.join(" / ") })
+      : t("app.docTitle"),
+    {
+      forceScroll: nowNames.length >= 2 && nowNames.join("").length > 12,
+      fallback: t("app.docTitle"),
+      windowChars: locale === "en" ? 38 : 22,
+    },
   );
 
   // 新建后完全没改过的任务，关闭面板时直接丢弃，不留"未命名任务"
@@ -196,7 +202,7 @@ export function AppShell() {
         onDayChange={setDayKey}
         onNewTask={() => createEmpty()}
         compact={compact}
-        modeLabel={modeLabel}
+        modeLabelKey={modeLabelKey}
         onCycleMode={cycle}
         onOpenSidebar={() => setSidebarOpen((v) => !v)}
         statsOpen={statsOpen}
@@ -219,7 +225,7 @@ export function AppShell() {
               <div
                 role="button"
                 tabIndex={-1}
-                aria-label="关闭任务面板"
+                aria-label={t("common.close")}
                 onClick={() => setSidebarOpen(false)}
                 className="absolute inset-0 z-30 bg-ink/25"
               />
@@ -235,13 +241,13 @@ export function AppShell() {
               }}
             >
               <div className="flex shrink-0 items-center justify-between border-b border-softline px-3 py-2">
-                <span className="text-[16.5px] font-medium text-ink-soft">任务面板</span>
+                <span className="text-[16.5px] font-medium text-ink-soft">{t("sidebar.panel")}</span>
                 <button
                   type="button"
                   onClick={() => setSidebarOpen(false)}
                   className="rounded-md border border-line px-3 py-1.5 text-[16.5px] text-muted transition hover:border-accent/40 hover:text-accent"
                 >
-                  收起
+                  {t("sidebar.collapse")}
                 </button>
               </div>
               {sidebar}

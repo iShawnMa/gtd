@@ -12,6 +12,7 @@ import {
   type TaskHue,
   withAlpha,
 } from "@/lib/color";
+import { useI18n } from "./I18nProvider";
 
 interface Props {
   /** 选「所有人」时显示任务所属人 */
@@ -25,7 +26,7 @@ interface Props {
   onToggleDone: (id: string) => void;
 }
 
-function timeChip(task: Task, dayKey: string): string | null {
+function timeChip(task: Task, dayKey: string, pointLabel: string): string | null {
   if (!task.plannedStart) return null;
   const key = task.plannedStart.slice(0, 10);
   const datePrefix =
@@ -33,7 +34,7 @@ function timeChip(task: Task, dayKey: string): string | null {
       ? ""
       : `${parseInt(key.slice(5, 7), 10)}/${parseInt(key.slice(8, 10), 10)} `;
   const hm = task.plannedStart.slice(11, 16);
-  if (!task.plannedEnd) return `${datePrefix}${hm} · 时刻`;
+  if (!task.plannedEnd) return `${datePrefix}${pointLabel.replace("{time}", hm)}`;
   const mins = minuteGap(task.plannedStart, task.plannedEnd) ?? 0;
   return `${datePrefix}${task.plannedStart.slice(11, 16)}–${task.plannedEnd.slice(11, 16)} · ${fmtDur(mins)}`;
 }
@@ -60,7 +61,8 @@ function TaskRow({
   const list = lists.find((l) => l.id === task.listId);
   const color = list?.color ?? DEFAULT_LIST_COLOR;
   const done = task.status === "done";
-  const chip = timeChip(task, dayKey);
+  const { locale, t } = useI18n();
+  const chip = timeChip(task, dayKey, t("sidebar.pointChip"));
 
   return (
     <div
@@ -82,7 +84,7 @@ function TaskRow({
       <div className="flex items-start gap-2">
         <button
           type="button"
-          aria-label={done ? "标记为未完成" : "标记为完成"}
+          aria-label={done ? t("sidebar.markUndone") : t("sidebar.markDone")}
           onClick={(e) => {
             e.stopPropagation();
             onToggleDone();
@@ -114,7 +116,7 @@ function TaskRow({
                 done ? "text-muted line-through" : "text-ink"
               }`}
             >
-              {taskTitle(task.title)}
+              {taskTitle(task.title, locale)}
             </span>
             {task.priority > 0 && (
               <span
@@ -135,7 +137,7 @@ function TaskRow({
                 <span className="num truncate text-ink-soft">{chip}</span>
               ) : (
                 <span className="rounded-full border border-dashed border-line px-1.5 text-[15px] text-faint">
-                  未安排
+                  {t("common.unscheduled")}
                 </span>
               )}
               {showOwner && task.owner && (
@@ -185,6 +187,7 @@ export function TaskSidebar({
   const [draft, setDraft] = useState("");
   const [showEarlier, setShowEarlier] = useState(false);
   const hues = useMemo(() => hueMapOf(tasks), [tasks]);
+  const { t } = useI18n();
 
   const open = tasks.filter((t) => t.status !== "done");
   const done = tasks.filter((t) => t.status === "done");
@@ -219,9 +222,9 @@ export function TaskSidebar({
     <aside className="flex min-h-0 w-[min(420px,42vw)] shrink-0 flex-col bg-paper">
       <div className="shrink-0 px-4 pb-2 pt-3">
         <div className="mb-2 flex items-center justify-between">
-          <h1 className="text-[19.5px] font-semibold tracking-wide">任务</h1>
+          <h1 className="text-[19.5px] font-semibold tracking-wide">{t("sidebar.title")}</h1>
           <span className="num text-[16.5px] text-faint">
-            未完成 {open.length} · 当日完成 {doneOnDay.length}
+            {t("sidebar.counts", { open: open.length, done: doneOnDay.length })}
           </span>
         </div>
         <div className="flex items-center gap-1.5 rounded-lg border border-line bg-panel px-2.5 py-2 focus-within:border-accent/50">
@@ -234,7 +237,7 @@ export function TaskSidebar({
             onKeyDown={(e) => {
               if (e.key === "Enter") submit();
             }}
-            placeholder="记一件事，回车进收件箱"
+            placeholder={t("sidebar.quickAdd")}
             className="w-full bg-transparent text-[18px] text-ink outline-none placeholder:text-faint"
           />
         </div>
@@ -242,16 +245,16 @@ export function TaskSidebar({
 
       <div className="thin-scroll min-h-0 flex-1 overflow-y-auto px-3 pb-6">
         <div className="mb-1 mt-2 flex items-center justify-between px-1">
-          <span className="text-[15px] tracking-[0.12em] text-faint">未完成</span>
-          {open.some((t) => t.status === "inbox") && (
+          <span className="text-[15px] tracking-[0.12em] text-faint">{t("sidebar.openHeading")}</span>
+          {open.some((task) => task.status === "inbox") && (
             <span className="num rounded-full bg-panel px-1.5 text-[15px] text-muted">
-              收件箱 {open.filter((t) => t.status === "inbox").length}
+              {t("sidebar.inbox", { n: open.filter((task) => task.status === "inbox").length })}
             </span>
           )}
         </div>
 
         {sortedOpen.length === 0 && (
-          <p className="px-1 py-3 text-[16.5px] text-faint">清空了，很好。</p>
+          <p className="px-1 py-3 text-[16.5px] text-faint">{t("sidebar.allClear")}</p>
         )}
 
         <div className="space-y-0.5">
@@ -273,7 +276,7 @@ export function TaskSidebar({
         {doneOnDay.length > 0 && (
           <>
             <div className="mt-4 flex items-center justify-between px-1 text-[15px] tracking-[0.12em] text-faint">
-              <span>当日完成</span>
+              <span>{t("sidebar.doneToday")}</span>
               <span className="num">{doneOnDay.length}</span>
             </div>
             <div className="mt-1 space-y-0.5">
@@ -301,7 +304,7 @@ export function TaskSidebar({
               onClick={() => setShowEarlier((v) => !v)}
               className="mt-3 flex w-full items-center justify-between rounded-md px-1 py-1 text-[15px] tracking-[0.12em] text-faint transition hover:text-muted"
             >
-              <span>{showEarlier ? "收起更早的已完成" : `还有 ${doneEarlier.length} 条更早的已完成`}</span>
+              <span>{showEarlier ? t("sidebar.collapseEarlier") : t("sidebar.showEarlier", { n: doneEarlier.length })}</span>
               <span className="num">{showEarlier ? "▾" : "▸"}</span>
             </button>
             {showEarlier && (
@@ -321,7 +324,7 @@ export function TaskSidebar({
                 ))}
                 {doneEarlier.length > 20 && (
                   <p className="px-2 pt-1 text-[15px] text-faint">
-                    仅显示最近 20 条，共 {doneEarlier.length} 条
+                     {t("sidebar.earlierLimit", { n: doneEarlier.length })}
                   </p>
                 )}
               </div>

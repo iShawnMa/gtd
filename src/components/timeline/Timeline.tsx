@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointer
 import type { Task, TaskList } from "@/lib/types";
 import { buildDay, type DayRow } from "@/lib/layout";
 import { computeMetrics, type Viewport } from "@/lib/metrics";
-import { DAY_MIN, fmtDur, fmtHM, minuteGap, weekdayZh } from "@/lib/time";
+import { DAY_MIN, fmtDur, fmtHM, minuteGap, weekdayName } from "@/lib/time";
 import { taskTitle } from "@/lib/task-title";
 import {
   DEFAULT_LIST_COLOR,
@@ -17,6 +17,7 @@ import {
 } from "@/lib/color";
 import { MetricsBar } from "./MetricsBar";
 import { Insights } from "./Insights";
+import { useI18n } from "../I18nProvider";
 
 const PAD_TOP = 20;
 const STRIP_H = 200;
@@ -64,6 +65,7 @@ export function Timeline({
   compact = false,
   statsOpen = false,
 }: Props) {
+  const { locale, t } = useI18n();
   const [vpState, setVpState] = useState<{ day: string; mode: ZoomMode; start: number; span: number }>({
     day: "",
     mode: "now",
@@ -268,7 +270,7 @@ export function Timeline({
   {
     const rowsFree: { from: number; to: number }[][] = [[], [], []];
     for (const p of layout.points) {
-      const w = Math.min(340, 112 + taskTitle(p.task.title).length * 19);
+      const w = Math.min(340, 112 + taskTitle(p.task.title, locale).length * 19);
       let left = x(p.minute) + 7;
       if (left + w > width - 6) left = x(p.minute) - w - 7;
       let row = -1;
@@ -308,25 +310,45 @@ export function Timeline({
 
   const rangeLabel =
     mode === "day"
-      ? "全天 24 小时"
+      ? t("timeline.range.badge")
       : `${fmtHM(viewport.start)}–${fmtHM(viewport.start + viewport.span)} · ${fmtDur(viewport.span)}`;
 
-  const presets: { key: Exclude<ZoomMode, "custom">; label: string; short: string; hint: string }[] = [
-    { key: "day", label: "全天 24h", short: "24h", hint: "以 00:00–24:00 全天呈现" },
-    { key: "planned", label: "计划范围", short: "计划", hint: "以所有已计划任务范围为准，前后各留 30 分钟" },
-    { key: "now", label: "当前 ±2h", short: "当前", hint: "以当前实时时间为中间，前后各 2 小时" },
+  const presets: {
+    key: Exclude<ZoomMode, "custom">;
+    labelKey: string;
+    shortKey: string;
+    hintKey: string;
+  }[] = [
+    {
+      key: "day",
+      labelKey: "timeline.range.day",
+      shortKey: "timeline.range.dayShort",
+      hintKey: "timeline.range.dayHint",
+    },
+    {
+      key: "planned",
+      labelKey: "timeline.range.planned",
+      shortKey: "timeline.range.plannedShort",
+      hintKey: "timeline.range.plannedHint",
+    },
+    {
+      key: "now",
+      labelKey: "timeline.range.now",
+      shortKey: "timeline.range.nowShort",
+      hintKey: "timeline.range.nowHint",
+    },
   ];
 
   return (
     <section className="relative flex min-h-0 min-w-0 flex-1 flex-col border-l border-line bg-panel">
       <div className="flex shrink-0 items-center justify-between gap-3 border-b border-softline px-5 py-2.5">
         <div className="flex min-w-0 items-baseline gap-2.5">
-          <h2 className="text-[19.5px] font-semibold">时间轴</h2>
+          <h2 className="text-[19.5px] font-semibold">{t("timeline.title")}</h2>
           <span className="num rounded-full bg-paper px-2 py-0.5 text-[16.5px] text-ink-soft">
             {rangeLabel}
           </span>
           <span className="hidden truncate text-[16.5px] text-faint lg:inline">
-            {weekdayZh(dayKey)} · 拖拽选区放大 · 点任务编辑
+            {t("timeline.subtitle", { weekday: weekdayName(dayKey, locale) })}
           </span>
         </div>
 
@@ -337,15 +359,15 @@ export function Timeline({
               <button
                 key={p.key}
                 type="button"
-                title={p.hint}
-                aria-label={`视窗预设：${p.label}`}
+                title={t(p.hintKey)}
+                aria-label={t("timeline.preset", { label: t(p.labelKey) })}
                 aria-pressed={active}
                 onClick={() => setMode(p.key)}
                 className={`rounded-full px-2.5 py-1 text-[15.5px] transition ${
                   active ? "bg-accent text-white" : "text-ink-soft hover:text-ink"
                 }`}
               >
-                {p.short}
+                {t(p.shortKey)}
               </button>
             );
           })}
@@ -464,10 +486,12 @@ export function Timeline({
                       onMouseEnter={(e) => showHover(row.task, e.clientX, e.clientY)}
                       onMouseLeave={() => setHover(null)}
                       onFocus={() => setHover(null)}
-                      title={taskTitle(row.task.title)}
-                      aria-label={`${taskTitle(row.task.title)}，${fmtHM(row.planned.start)} 到 ${fmtHM(
-                        row.planned.end,
-                      )}`}
+                      title={taskTitle(row.task.title, locale)}
+                      aria-label={t("timeline.aria.interval", {
+                        title: taskTitle(row.task.title, locale),
+                        start: fmtHM(row.planned.start),
+                        end: fmtHM(row.planned.end),
+                      })}
                       className="absolute flex items-center gap-1.5 overflow-hidden rounded-md px-1.5 text-left transition-shadow"
                       style={{
                         left: plannedLeft,
@@ -500,7 +524,7 @@ export function Timeline({
                               className="truncate text-[19.5px] font-medium leading-[27px] text-ink"
                               style={{ textDecoration: done ? "line-through" : undefined }}
                             >
-                              {taskTitle(row.task.title)}
+                              {taskTitle(row.task.title, locale)}
                             </span>
                             <span
                               className="num truncate text-[15px] leading-[21px] text-muted"
@@ -517,7 +541,7 @@ export function Timeline({
                               className="truncate text-[18px] font-medium leading-[24px] text-ink"
                               style={{ textDecoration: done ? "line-through" : undefined }}
                             >
-                              {taskTitle(row.task.title)}
+                              {taskTitle(row.task.title, locale)}
                             </span>
                             {row.task.owner && plannedWidth >= 150 && (
                               <span
@@ -587,7 +611,7 @@ export function Timeline({
                           className="truncate text-[18px] text-ink"
                           style={{ textDecoration: done ? "line-through" : undefined }}
                         >
-                          {taskTitle(row.task.title)}
+                          {taskTitle(row.task.title, locale)}
                         </span>
                       )}
                     </button>
@@ -680,7 +704,7 @@ export function Timeline({
                         className="truncate text-[18px] text-ink"
                         style={{ textDecoration: done ? "line-through" : undefined }}
                       >
-                        {taskTitle(c.task.title)}
+                        {taskTitle(c.task.title, locale)}
                       </span>
                       {c.task.owner && (
                         <span
@@ -728,15 +752,30 @@ export function Timeline({
 
             {laneRows.length === 0 && !showPoints && (
               <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 px-6 text-center">
-                <p className="text-[19.5px] text-muted">这一天还没有安排。</p>
+                <p className="text-[19.5px] text-muted">{t("timeline.empty")}</p>
                 <div className="flex flex-wrap justify-center gap-2">
                   {[
-                    { label: "09:00 深度工作", title: "深度工作", min: 540 },
-                    { label: "10:30 站会", title: "站会", min: 630 },
-                    { label: "20:00 复盘 1 小时", title: "复盘", min: 1200 },
+                    {
+                      key: "deepWork",
+                      label: `09:00 ${t("timeline.sample.deepWork")}`,
+                      title: t("timeline.sample.deepWork"),
+                      min: 540,
+                    },
+                    {
+                      key: "standup",
+                      label: `10:30 ${t("timeline.sample.standup")}`,
+                      title: t("timeline.sample.standup"),
+                      min: 630,
+                    },
+                    {
+                      key: "review",
+                      label: `20:00 ${t("timeline.sample.review")}`,
+                      title: t("timeline.sample.review"),
+                      min: 1200,
+                    },
                   ].map((s) => (
                     <button
-                      key={s.label}
+                      key={s.key}
                       type="button"
                       onClick={() => onCreateAt(s.min, s.title)}
                       className="rounded-full border border-dashed border-line px-3 py-1.5 text-[16.5px] text-ink-soft transition hover:border-accent/60 hover:text-accent"
@@ -758,7 +797,7 @@ export function Timeline({
             <Insights layout={layout} lists={lists} metrics={metrics} />
             <MetricsBar
               metrics={metrics}
-              rangeLabel={zoomed ? "当前视窗" : "全天"}
+              rangeLabel={zoomed ? t("timeline.rangeLabel.zoomed") : t("timeline.rangeLabel.all")}
               zoomed={zoomed}
             />
           </div>
@@ -768,7 +807,7 @@ export function Timeline({
           <Insights layout={layout} lists={lists} metrics={metrics} />
           <MetricsBar
             metrics={metrics}
-            rangeLabel={zoomed ? "当前视窗" : "全天"}
+            rangeLabel={zoomed ? t("timeline.rangeLabel.zoomed") : t("timeline.rangeLabel.all")}
             zoomed={zoomed}
           />
         </>
@@ -779,24 +818,28 @@ export function Timeline({
           className="pointer-events-none fixed z-50 w-[232px] rounded-lg border border-line bg-panel p-2.5 shadow-[0_12px_28px_-10px_rgba(0,0,0,0.3)]"
           style={{ left: hover.left, top: hover.top }}
         >
-          <div className="mb-1 text-[18px] font-medium leading-snug">{taskTitle(hover.task.title)}</div>
+          <div className="mb-1 text-[18px] font-medium leading-snug">{taskTitle(hover.task.title, locale)}</div>
           <div className="num space-y-0.5 text-[16.5px] text-muted">
             <div>
-              计划：{hover.task.plannedStart ? hover.task.plannedStart.slice(11, 16) : "—"}
-              {hover.task.plannedEnd ? ` – ${hover.task.plannedEnd.slice(11, 16)}` : "（时刻）"}
+              {t("timeline.hover.planned")}
+              {hover.task.plannedStart ? hover.task.plannedStart.slice(11, 16) : "—"}
+              {hover.task.plannedEnd
+                ? ` – ${hover.task.plannedEnd.slice(11, 16)}`
+                : t("timeline.hover.point")}
             </div>
             <div>
-              实际：{hover.task.actualStart ? hover.task.actualStart.slice(11, 16) : "—"}
+              {t("timeline.hover.actual")}
+              {hover.task.actualStart ? hover.task.actualStart.slice(11, 16) : "—"}
               {hover.task.actualEnd ? ` – ${hover.task.actualEnd.slice(11, 16)}` : ""}
             </div>
             {hover.task.plannedStart && hover.task.plannedEnd && hover.task.actualStart && hover.task.actualEnd && (
               <div className="text-ink-soft">
-                时长差：
+                {t("timeline.hover.delta")}
                 {(() => {
                   const planned = minuteGap(hover.task.plannedStart, hover.task.plannedEnd) ?? 0;
                   const actual = minuteGap(hover.task.actualStart, hover.task.actualEnd) ?? 0;
                   const d = actual - planned;
-                  return `${d === 0 ? "持平" : d > 0 ? "+" : "−"}${fmtDur(Math.abs(d))}`;
+                  return `${d === 0 ? t("drawer.even") : d > 0 ? "+" : "−"}${fmtDur(Math.abs(d))}`;
                 })()}
               </div>
             )}

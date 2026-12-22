@@ -2,12 +2,8 @@
 
 import { useEffect, useRef, useState } from "react";
 import { pad2, parseLocal, toLocalInput } from "@/lib/time";
-
-const WEEKDAYS = ["一", "二", "三", "四", "五", "六", "日"];
-const MONTHS = [
-  "1月", "2月", "3月", "4月", "5月", "6月",
-  "7月", "8月", "9月", "10月", "11月", "12月",
-];
+import { MONTH_LABELS, WEEKDAY_INITIALS, formatMonthDayTime } from "@/lib/i18n";
+import { useI18n } from "../I18nProvider";
 
 interface Props {
   value: string | null;
@@ -21,11 +17,14 @@ interface Props {
 export function DateTimePicker({
   value,
   onChange,
-  placeholder = "未设置",
+  placeholder,
   allowClear = true,
   invalid = false,
   ariaLabel,
 }: Props) {
+  const { locale, t } = useI18n();
+  const weekdays = WEEKDAY_INITIALS[locale];
+  const months = MONTH_LABELS[locale];
   const [open, setOpen] = useState(false);
   const [pos, setPos] = useState<{ left: number; top: number } | null>(null);
   const [viewMonth, setViewMonth] = useState(() => {
@@ -139,15 +138,15 @@ export function DateTimePicker({
   ).getDate();
 
   const label = value
-    ? `${parseInt(value.slice(5, 7), 10)}月${parseInt(value.slice(8, 10), 10)}日 ${value.slice(11, 16)}`
-    : placeholder;
+    ? formatMonthDayTime(value, locale)
+    : placeholder ?? t("date.unset");
 
   return (
     <>
       <button
         ref={triggerRef}
         type="button"
-        aria-label={ariaLabel ?? "选择日期时间"}
+        aria-label={ariaLabel ?? t("date.pick")}
         aria-expanded={open}
         onClick={() => (open ? setOpen(false) : openPanel())}
         className={`flex w-full items-center justify-between gap-2 rounded-lg border px-3 py-2 text-left text-[19.5px] transition ${
@@ -172,7 +171,7 @@ export function DateTimePicker({
           <div className="mb-2 flex items-center justify-between">
             <button
               type="button"
-              aria-label="上个月"
+              aria-label={t("date.prevMonth")}
               onClick={() =>
                 setViewMonth(
                   new Date(viewMonth.getFullYear(), viewMonth.getMonth() - 1, 1),
@@ -183,11 +182,11 @@ export function DateTimePicker({
               ‹
             </button>
             <span className="num text-[19.5px] font-medium">
-              {viewMonth.getFullYear()} {MONTHS[viewMonth.getMonth()]}
+              {viewMonth.getFullYear()} {months[viewMonth.getMonth()]}
             </span>
             <button
               type="button"
-              aria-label="下个月"
+              aria-label={t("date.nextMonth")}
               onClick={() =>
                 setViewMonth(
                   new Date(viewMonth.getFullYear(), viewMonth.getMonth() + 1, 1),
@@ -200,8 +199,8 @@ export function DateTimePicker({
           </div>
 
           <div className="grid grid-cols-7 gap-y-1 text-center">
-            {WEEKDAYS.map((w) => (
-              <span key={w} className="pb-1 text-[16.5px] text-faint">
+            {weekdays.map((w, i) => (
+              <span key={i} className="pb-1 text-[16.5px] text-faint">
                 {w}
               </span>
             ))}
@@ -235,9 +234,9 @@ export function DateTimePicker({
           </div>
 
           <div className="mt-3 flex items-center gap-2 border-t border-softline pt-3">
-            <span className="text-[16.5px] text-muted">时间</span>
+            <span className="text-[16.5px] text-muted">{t("date.time")}</span>
             <select
-              aria-label="小时"
+              aria-label={t("date.hour")}
               value={base.getHours()}
               onChange={(e) => commitTime(Number(e.target.value), base.getMinutes())}
               className="num rounded-md border border-line bg-panel px-1.5 py-1 text-[18px]"
@@ -250,7 +249,7 @@ export function DateTimePicker({
             </select>
             <span className="text-faint">:</span>
             <select
-              aria-label="分钟"
+              aria-label={t("date.minute")}
               value={base.getMinutes()}
               onChange={(e) => commitTime(base.getHours(), Number(e.target.value))}
               className="num rounded-md border border-line bg-panel px-1.5 py-1 text-[18px]"
@@ -267,7 +266,7 @@ export function DateTimePicker({
                 onClick={() => onChange(toLocalInput(new Date()))}
                 className="rounded px-2 py-1 text-[16.5px] text-muted hover:bg-paper"
               >
-                现在
+                {t("date.now")}
               </button>
               {allowClear && (
                 <button
@@ -278,7 +277,7 @@ export function DateTimePicker({
                   }}
                   className="rounded px-2 py-1 text-[16.5px] text-danger hover:bg-danger-soft"
                 >
-                  清除
+                  {t("date.clear")}
                 </button>
               )}
             </div>

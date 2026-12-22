@@ -3,16 +3,18 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useStore } from "@/store/store";
-import { addDaysKey, fileStamp, shortDate, todayKey, weekdayZh } from "@/lib/time";
+import { addDaysKey, fileStamp, shortDate, todayKey, weekdayName } from "@/lib/time";
 import { shortId } from "@/lib/id";
 import { normalizeState } from "@/lib/storage";
+import { LOCALE_SHORT } from "@/lib/i18n";
+import { useI18n } from "./I18nProvider";
 
 interface Props {
   dayKey: string;
   onDayChange: (key: string) => void;
   onNewTask: () => void;
   compact: boolean;
-  modeLabel: string;
+  modeLabelKey: string;
   onCycleMode: () => void;
   onOpenSidebar: () => void;
   statsOpen: boolean;
@@ -104,7 +106,7 @@ export function TopBar({
   onDayChange,
   onNewTask,
   compact,
-  modeLabel,
+  modeLabelKey,
   onCycleMode,
   onOpenSidebar,
   statsOpen,
@@ -116,6 +118,7 @@ export function TopBar({
   onOpenOwners,
 }: Props) {
   const { state, dispatch } = useStore();
+  const { t, locale, toggleLocale } = useI18n();
   const [menuOpen, setMenuOpen] = useState(false);
   const [note, setNote] = useState<string | null>(null);
   const [confirmClear, setConfirmClear] = useState(false);
@@ -137,7 +140,7 @@ export function TopBar({
       return;
     }
     void document.documentElement.requestFullscreen?.().catch(() => {
-      setNote("浏览器拒绝了全屏请求");
+      setNote(t("bar.fullscreenDenied"));
     });
   }
 
@@ -168,7 +171,7 @@ export function TopBar({
     a.click();
     URL.revokeObjectURL(url);
     setMenuOpen(false);
-    setNote("已导出 JSON 备份");
+    setNote(t("menu.exported"));
   }
 
   async function importJson(file: File) {
@@ -176,14 +179,14 @@ export function TopBar({
       const text = await file.text();
       const next = normalizeState(JSON.parse(text));
       if (!next) {
-        setNote("导入失败：文件结构不正确");
+        setNote(t("menu.importInvalid"));
         return;
       }
       dispatch({ type: "replaceState", state: next });
-      setNote(`已导入 ${next.tasks.length} 个任务`);
+      setNote(t("menu.imported", { n: next.tasks.length }));
       setMenuOpen(false);
     } catch {
-      setNote("导入失败：无法解析 JSON");
+      setNote(t("menu.importUnparsable"));
     }
   }
 
@@ -197,11 +200,11 @@ export function TopBar({
         <span
           className={`font-semibold tracking-tight ${compact ? "text-[18px]" : "text-[22.5px]"}`}
         >
-          时间账本
+          {t("app.title")}
         </span>
         {!compact && (
           <span className="hidden text-[15px] tracking-[0.18em] text-faint sm:inline">
-            GTD · 时间利用可视化
+            {t("app.subtitle")}
           </span>
         )}
       </div>
@@ -209,7 +212,7 @@ export function TopBar({
       <div className={`flex items-center gap-1.5 ${compact ? "ml-1" : "ml-4"}`}>
         <button
           type="button"
-          aria-label="前一天"
+          aria-label={t("bar.prevDay")}
           onClick={() => onDayChange(addDaysKey(dayKey, -1))}
           className={`rounded-md px-1.5 py-1 leading-none text-muted transition hover:bg-paper hover:text-ink ${
             compact ? "text-[20px]" : "text-[22.5px]"
@@ -223,14 +226,14 @@ export function TopBar({
           }`}
         >
           <span className={`num font-medium ${compact ? "text-[17px]" : "text-[19.5px]"}`}>
-            {shortDate(dayKey)}
+            {shortDate(dayKey, locale)}
           </span>
           <span className={`text-muted ${compact ? "text-[15px]" : "text-[16.5px]"}`}>
-            {weekdayZh(dayKey)}
+            {weekdayName(dayKey, locale)}
           </span>
           {isToday && (
             <span className="rounded-full bg-accent-soft px-1.5 text-[15px] text-accent">
-              今天
+              {t("common.today")}
             </span>
           )}
           <input
@@ -238,12 +241,12 @@ export function TopBar({
             value={dayKey}
             onChange={(e) => e.target.value && onDayChange(e.target.value)}
             className="absolute inset-0 cursor-pointer opacity-0"
-            aria-label="选择日期"
+            aria-label={t("bar.pickDate")}
           />
         </label>
         <button
           type="button"
-          aria-label="后一天"
+          aria-label={t("bar.nextDay")}
           onClick={() => onDayChange(addDaysKey(dayKey, 1))}
           className={`rounded-md px-1.5 py-1 leading-none text-muted transition hover:bg-paper hover:text-ink ${
             compact ? "text-[20px]" : "text-[22.5px]"
@@ -257,7 +260,7 @@ export function TopBar({
             onClick={() => onDayChange(todayKey())}
             className="ml-1 rounded-full border border-line px-2.5 py-1 text-[16.5px] text-ink-soft transition hover:border-accent/50 hover:text-accent"
           >
-            回到今天
+            {t("bar.backToToday")}
           </button>
         )}
       </div>
@@ -266,7 +269,7 @@ export function TopBar({
       <div className="relative shrink-0">
         <button
           type="button"
-          aria-label={`切换所属人（当前：${ownerFilter ?? "所有人"}）`}
+          aria-label={t("bar.switchOwner", { name: ownerFilter ?? t("bar.allPeople") })}
           aria-expanded={ownerOpen}
           onClick={() => setOwnerOpen((v) => !v)}
           className={`flex items-center gap-1.5 rounded-full border px-2 py-1 transition ${
@@ -288,14 +291,14 @@ export function TopBar({
             <circle cx="12" cy="8" r="3.6" />
             <path d="M4.5 20c1.6-3.6 4.2-5.2 7.5-5.2S18 16.4 19.5 20" />
           </svg>
-          <span className="max-w-[96px] truncate">{ownerFilter ?? "所有人"}</span>
+          <span className="max-w-[96px] truncate">{ownerFilter ?? t("bar.allPeople")}</span>
         </button>
 
         {ownerOpen && (
           <>
             <button
               type="button"
-              aria-label="关闭人员选择"
+              aria-label={t("bar.closeOwnerPicker")}
               onClick={() => setOwnerOpen(false)}
               className="fixed inset-0 z-10 cursor-default bg-transparent"
             />
@@ -310,7 +313,7 @@ export function TopBar({
                   ownerFilter ? "text-ink-soft" : "font-medium text-accent"
                 }`}
               >
-                所有人
+                {t("bar.allPeople")}
               </button>
               {owners.map((name) => (
                 <button
@@ -341,9 +344,9 @@ export function TopBar({
       <div className="ml-auto flex items-center gap-1.5">
         {compact && (
           <>
-            <IconButton label="任务面板" icon="tasks" onClick={onOpenSidebar} />
+            <IconButton label={t("bar.tasks")} icon="tasks" onClick={onOpenSidebar} />
             <IconButton
-              label="统计"
+              label={t("bar.stats")}
               icon="stats"
               onClick={onToggleStats}
               active={statsOpen}
@@ -351,29 +354,39 @@ export function TopBar({
           </>
         )}
         <IconButton
-          label={`切换显示模式（当前：${modeLabel}）`}
+          label={t("bar.switchMode", { mode: t(modeLabelKey) })}
           icon={compact ? "wideView" : "compactView"}
           onClick={onCycleMode}
         />
+        {/* 语言切换：显示"另一种"语言的短标签，点一下即切换 */}
+        <button
+          type="button"
+          onClick={toggleLocale}
+          title={t("bar.language")}
+          aria-label={t("bar.language")}
+          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-line text-[15px] font-medium text-ink-soft transition hover:border-accent/40 hover:text-accent"
+        >
+          {locale === "zh" ? LOCALE_SHORT.en : LOCALE_SHORT.zh}
+        </button>
         <Link
           href="/timer"
-          title="番茄钟"
-          aria-label="番茄钟"
+          title={t("bar.timer")}
+          aria-label={t("bar.timer")}
           className={`flex shrink-0 items-center gap-1.5 rounded-lg border border-line text-ink-soft transition hover:border-accent/40 hover:text-accent ${
             compact ? "h-9 w-9 justify-center" : "h-9 px-2.5"
           }`}
         >
           <Icon name="timer" size={20} />
-          {!compact && <span className="text-[16.5px]">番茄钟</span>}
+          {!compact && <span className="text-[16.5px]">{t("bar.timer")}</span>}
         </Link>
         <IconButton
-          label={fullscreen ? "退出全屏" : "全屏显示（隐藏浏览器标题栏）"}
+          label={fullscreen ? t("bar.exitFullscreen") : t("bar.fullscreen")}
           icon={fullscreen ? "collapse" : "expand"}
           onClick={toggleFullscreen}
         />
         <div className="relative" ref={menuRef}>
           <IconButton
-            label="系统菜单：导出、导入、清空"
+            label={t("bar.system")}
             icon="system"
             onClick={() => setMenuOpen((v) => !v)}
             active={menuOpen}
@@ -388,7 +401,7 @@ export function TopBar({
                 }}
                 className="block w-full rounded-md px-2.5 py-1.5 text-left text-[18px] text-ink-soft hover:bg-paper"
               >
-                清单管理…
+                {t("menu.lists")}
               </button>
               <button
                 type="button"
@@ -398,7 +411,7 @@ export function TopBar({
                 }}
                 className="block w-full rounded-md px-2.5 py-1.5 text-left text-[18px] text-ink-soft hover:bg-paper"
               >
-                人员管理…
+                {t("menu.owners")}
               </button>
               <div className="my-1 h-px bg-softline" />
               <button
@@ -406,14 +419,14 @@ export function TopBar({
                 onClick={exportJson}
                 className="block w-full rounded-md px-2.5 py-1.5 text-left text-[18px] text-ink-soft hover:bg-paper"
               >
-                导出 JSON 备份
+                {t("menu.export")}
               </button>
               <button
                 type="button"
                 onClick={() => fileRef.current?.click()}
                 className="block w-full rounded-md px-2.5 py-1.5 text-left text-[18px] text-ink-soft hover:bg-paper"
               >
-                从 JSON 导入
+                {t("menu.import")}
               </button>
               <div className="my-1 h-px bg-softline" />
               <button
@@ -426,7 +439,7 @@ export function TopBar({
                   dispatch({ type: "clearTasks" });
                   setConfirmClear(false);
                   setMenuOpen(false);
-                  setNote("已清空全部任务");
+                  setNote(t("menu.cleared"));
                 }}
                 onBlur={() => setConfirmClear(false)}
                 className={`block w-full rounded-md px-2.5 py-1.5 text-left text-[18px] ${
@@ -435,10 +448,10 @@ export function TopBar({
                     : "text-danger hover:bg-danger-soft"
                 }`}
               >
-                {confirmClear ? "再点一次确认清空" : "清空全部任务"}
+                {confirmClear ? t("menu.clearConfirm") : t("menu.clear")}
               </button>
               <p className="px-2.5 pb-1 pt-1.5 text-[15px] leading-relaxed text-faint">
-                数据只存于本机浏览器，换设备前记得导出。
+                {t("menu.dataHint")}
               </p>
             </div>
           )}
@@ -459,8 +472,8 @@ export function TopBar({
         <button
           type="button"
           onClick={onNewTask}
-          title="新建任务"
-          aria-label="新建任务"
+          title={t("bar.newTask")}
+          aria-label={t("bar.newTask")}
           className={`ml-0.5 flex shrink-0 items-center justify-center rounded-lg bg-accent font-medium text-white transition hover:bg-accent/90 ${
             compact ? "h-9 w-9" : "h-10 w-10"
           }`}

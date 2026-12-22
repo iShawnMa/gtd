@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useStore } from "@/store/store";
+import { useI18n } from "./I18nProvider";
 
 interface Props {
   open: boolean;
@@ -10,6 +11,7 @@ interface Props {
 
 /** 人员管理：新建、改名、删除（删人员只清掉任务上的指派，不删任务） */
 export function OwnerManager({ open, onClose }: Props) {
+  const { t } = useI18n();
   const { state, dispatch } = useStore();
   const [newName, setNewName] = useState("");
   const [confirmName, setConfirmName] = useState<string | null>(null);
@@ -18,11 +20,12 @@ export function OwnerManager({ open, onClose }: Props) {
 
   // 名单 + 任务里出现过的姓名，避免旧数据的人员没有入口
   const names: string[] = [...state.owners];
-  for (const t of state.tasks) {
-    if (t.owner && !names.includes(t.owner)) names.push(t.owner);
+  for (const task of state.tasks) {
+    if (task.owner && !names.includes(task.owner)) names.push(task.owner);
   }
 
-  const countOf = (name: string) => state.tasks.filter((t) => t.owner === name).length;
+  const countOf = (name: string) =>
+    state.tasks.filter((task) => task.owner === name).length;
 
   function add() {
     const name = newName.trim();
@@ -36,15 +39,15 @@ export function OwnerManager({ open, onClose }: Props) {
       <div className="mt-6 w-[min(520px,94vw)] rounded-2xl border border-line bg-panel shadow-[0_24px_60px_-24px_rgba(0,0,0,0.4)]">
         <div className="flex items-center justify-between border-b border-softline px-4 py-3">
           <div>
-            <h2 className="text-[20px] font-semibold text-ink">人员管理</h2>
+            <h2 className="text-[20px] font-semibold text-ink">{t("owners.title")}</h2>
             <p className="mt-0.5 text-[15px] text-faint">
-              人员用于给任务标注所属人，顶栏可切换查看，共 {names.length} 人
+              {t("owners.subtitle", { n: names.length })}
             </p>
           </div>
           <button
             type="button"
             onClick={onClose}
-            aria-label="关闭人员管理"
+            aria-label={t("owners.close")}
             className="rounded-md px-2 py-1 text-[24px] leading-none text-muted transition hover:bg-paper hover:text-ink"
           >
             ×
@@ -53,7 +56,7 @@ export function OwnerManager({ open, onClose }: Props) {
 
         <div className="thin-scroll max-h-[60vh] space-y-1.5 overflow-y-auto px-3 py-3">
           {names.length === 0 && (
-            <p className="px-1 py-2 text-[16.5px] text-faint">还没有人员，先在下面新建一个。</p>
+            <p className="px-1 py-2 text-[16.5px] text-faint">{t("owners.emptyNew")}</p>
           )}
           {names.map((name) => {
             const count = countOf(name);
@@ -85,11 +88,11 @@ export function OwnerManager({ open, onClose }: Props) {
                   onKeyDown={(e) => {
                     if (e.key === "Enter") e.currentTarget.blur();
                   }}
-                  aria-label="人员姓名"
+                  aria-label={t("owners.name")}
                   className="min-w-0 flex-1 rounded-md border border-transparent bg-transparent px-1 py-1 text-[18px] text-ink outline-none focus:border-accent/50"
                 />
                 <span className="num shrink-0 rounded-full bg-accent-soft px-2 py-[2px] text-[15px] text-accent">
-                  {count} 条
+                  {t("owners.tasksCount", { n: count })}
                 </span>
                 <button
                   type="button"
@@ -107,7 +110,7 @@ export function OwnerManager({ open, onClose }: Props) {
                       : "text-danger hover:bg-danger-soft"
                   }`}
                 >
-                  {confirmName === name ? "确认删除" : "删除"}
+                  {confirmName === name ? t("lists.confirmDelete") : t("owners.delete")}
                 </button>
               </div>
             );
@@ -122,7 +125,7 @@ export function OwnerManager({ open, onClose }: Props) {
               onKeyDown={(e) => {
                 if (e.key === "Enter") add();
               }}
-              placeholder="新人员姓名，回车添加"
+              placeholder={t("owners.namePlaceholder")}
               className="min-w-0 flex-1 rounded-lg border border-line bg-paper px-2.5 py-1.5 text-[18px] text-ink outline-none placeholder:text-faint focus:border-accent/50"
             />
             <button
@@ -130,11 +133,11 @@ export function OwnerManager({ open, onClose }: Props) {
               onClick={add}
               className="shrink-0 rounded-lg bg-accent px-3 py-1.5 text-[16.5px] font-medium text-white transition hover:bg-accent/90"
             >
-              新建人员
+              {t("owners.new")}
             </button>
           </div>
           <p className="mt-2 text-[15px] leading-relaxed text-faint">
-            删除人员不会删任务，任务会退回「未指派」。
+            {t("owners.deleteHint")}
           </p>
         </div>
       </div>

@@ -2,23 +2,24 @@
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { Task, TaskList, TaskStatus } from "@/lib/types";
-import { STATUS_LABEL } from "@/lib/types";
+import { STATUS_KEY } from "@/lib/i18n";
 import { DateTimePicker } from "./ui/DateTimePicker";
 import { useStore } from "@/store/store";
 import { fmtDur, minuteGap, shiftTime, toLocalInput } from "@/lib/time";
+import { useI18n } from "./I18nProvider";
 
 const STATUSES: TaskStatus[] = ["inbox", "todo", "doing", "done"];
 const QUICK_DURATIONS = [5, 10, 15, 20, 30, 45, 60, 90, 120];
 
 type FieldError = { field: "planned" | "actual"; msg: string } | null;
 
-function validate(task: Task): FieldError {
+function validate(task: Task, t: (key: string) => string): FieldError {
   const planned = minuteGap(task.plannedStart, task.plannedEnd);
   if (planned !== null && planned <= 0)
-    return { field: "planned", msg: "计划结束需晚于计划开始" };
+    return { field: "planned", msg: t("drawer.errPlanned") };
   const actual = minuteGap(task.actualStart, task.actualEnd);
   if (actual !== null && actual <= 0)
-    return { field: "actual", msg: "实际结束需晚于实际开始" };
+    return { field: "actual", msg: t("drawer.errActual") };
   return null;
 }
 
@@ -38,10 +39,11 @@ function FieldLabel({ children }: { children: ReactNode }) {
 
 export function TaskDrawer({ task, lists, owners = [], onClose, focusTitle = false }: Props) {
   const { dispatch } = useStore();
+  const { t } = useI18n();
   const [draft, setDraft] = useState<Task | null>(task);
   const [error, setError] = useState<FieldError>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
-  const [copyState, setCopyState] = useState("已自动保存");
+  const [copyState, setCopyState] = useState(() => t("drawer.saved"));
   const titleRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -99,14 +101,14 @@ export function TaskDrawer({ task, lists, owners = [], onClose, focusTitle = fal
 
     const next: Task = { ...draft, ...applied };
     setDraft(next);
-    const err = validate(next);
+    const err = validate(next, t);
     setError(err);
     if (err) {
-      setCopyState("有未保存的修改");
+      setCopyState(t("drawer.unsaved"));
       return;
     }
     dispatch({ type: "updateTask", id: next.id, patch: applied });
-    setCopyState(`已自动保存 ${new Date().toTimeString().slice(0, 5)}`);
+    setCopyState(t("drawer.savedAt", { time: new Date().toTimeString().slice(0, 5) }));
   }
 
   const plannedMin = minuteGap(draft.plannedStart, draft.plannedEnd);
@@ -118,20 +120,20 @@ export function TaskDrawer({ task, lists, owners = [], onClose, focusTitle = fal
       {/* 点击面板外任意位置关闭 */}
       <button
         type="button"
-        aria-label="关闭任务面板"
+        aria-label={t("common.close")}
         onClick={onClose}
         className="fixed inset-0 z-30 cursor-default bg-transparent"
       />
       <div className="fixed right-0 top-0 z-40 flex h-screen w-[560px] flex-col border-l border-line bg-panel shadow-[-16px_0_44px_-20px_rgba(20,20,20,0.28)]">
       <div className="flex shrink-0 items-center justify-between border-b border-softline px-5 py-3">
         <div className="flex items-center gap-2">
-          <span className="text-[16.5px] tracking-[0.12em] text-faint">编辑任务</span>
+          <span className="text-[16.5px] tracking-[0.12em] text-faint">{t("drawer.edit")}</span>
           <span className="num text-[15px] text-faint">{copyState}</span>
         </div>
         <button
           type="button"
           onClick={onClose}
-          aria-label="关闭"
+          aria-label={t("common.close")}
           className="rounded-md px-2 py-1 text-[24px] leading-none text-muted transition hover:bg-paper hover:text-ink"
         >
           ×
@@ -143,7 +145,7 @@ export function TaskDrawer({ task, lists, owners = [], onClose, focusTitle = fal
           ref={titleRef}
           value={draft.title}
           onChange={(e) => patch({ title: e.target.value })}
-          placeholder="点击输入任务名称"
+          placeholder={t("drawer.titlePlaceholder")}
           className="w-full border-b border-softline bg-transparent pb-2 text-[25.5px] font-medium text-ink outline-none placeholder:text-faint focus:border-accent/50"
         />
 
@@ -159,7 +161,7 @@ export function TaskDrawer({ task, lists, owners = [], onClose, focusTitle = fal
                   : "border-line bg-panel text-ink-soft hover:border-accent/50"
               }`}
             >
-              {STATUS_LABEL[s]}
+              {t(STATUS_KEY[s])}
             </button>
           ))}
         </div>
@@ -168,7 +170,7 @@ export function TaskDrawer({ task, lists, owners = [], onClose, focusTitle = fal
         <div className="mt-5 rounded-xl border border-line bg-paper/50 p-3">
           <div className="mb-2 flex items-center justify-between">
             <span className="text-[16.5px] font-medium tracking-[0.08em] text-accent">
-              计划时间
+              {t("drawer.planned")}
             </span>
             {plannedMin !== null && (
               <span className="num rounded-full bg-panel px-2 py-0.5 text-[15px] text-ink-soft">
@@ -179,29 +181,29 @@ export function TaskDrawer({ task, lists, owners = [], onClose, focusTitle = fal
 
           <div className="grid grid-cols-2 gap-2">
             <div>
-              <FieldLabel>计划开始</FieldLabel>
+              <FieldLabel>{t("drawer.plannedStart")}</FieldLabel>
               <DateTimePicker
                 value={draft.plannedStart}
                 onChange={(v) => patch({ plannedStart: v })}
-                placeholder="未安排"
-                ariaLabel="计划开始时间"
+                placeholder={t("common.unscheduled")}
+                ariaLabel={t("drawer.plannedStart")}
                 invalid={error?.field === "planned"}
               />
             </div>
             <div>
-              <FieldLabel>计划结束</FieldLabel>
+              <FieldLabel>{t("drawer.plannedEnd")}</FieldLabel>
               <DateTimePicker
                 value={draft.plannedEnd}
                 onChange={(v) => patch({ plannedEnd: v })}
-                placeholder="留空 = 仅时刻点"
-                ariaLabel="计划结束时间"
+                placeholder={t("drawer.plannedEndHint")}
+                ariaLabel={t("drawer.plannedEnd")}
                 invalid={error?.field === "planned"}
               />
             </div>
           </div>
 
           <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
-            <span className="text-[15px] text-faint">时长</span>
+            <span className="text-[15px] text-faint">{t("drawer.duration")}</span>
             {QUICK_DURATIONS.map((m) => (
               <button
                 key={m}
@@ -225,7 +227,7 @@ export function TaskDrawer({ task, lists, owners = [], onClose, focusTitle = fal
                 onClick={() => patch({ plannedEnd: null })}
                 className="ml-auto text-[15px] text-danger hover:underline"
               >
-                清除结束时间
+                {t("drawer.clearEnd")}
               </button>
             )}
           </div>
@@ -238,7 +240,7 @@ export function TaskDrawer({ task, lists, owners = [], onClose, focusTitle = fal
 
           {plannedOnlyPoint && (
             <p className="mt-2 text-[15px] leading-relaxed text-faint">
-              只有开始时间：时间轴上会显示为一个时刻节点，不占条形宽度。
+              {t("drawer.pointHint")}
             </p>
           )}
         </div>
@@ -247,7 +249,7 @@ export function TaskDrawer({ task, lists, owners = [], onClose, focusTitle = fal
         <div className="mt-3 rounded-xl border border-line bg-paper/50 p-3">
           <div className="mb-2 flex items-center justify-between">
             <span className="text-[16.5px] font-medium tracking-[0.08em] text-ink-soft">
-              实际时间
+              {t("drawer.actual")}
             </span>
             {actualMin !== null && (
               <span className="num rounded-full bg-panel px-2 py-0.5 text-[15px] text-ink-soft">
@@ -257,22 +259,22 @@ export function TaskDrawer({ task, lists, owners = [], onClose, focusTitle = fal
           </div>
           <div className="grid grid-cols-2 gap-2">
             <div>
-              <FieldLabel>实际开始</FieldLabel>
+              <FieldLabel>{t("drawer.actualStart")}</FieldLabel>
               <DateTimePicker
                 value={draft.actualStart}
                 onChange={(v) => patch({ actualStart: v })}
-                placeholder="未记录"
-                ariaLabel="实际开始时间"
+                placeholder={t("drawer.actualHint")}
+                ariaLabel={t("drawer.actualStart")}
                 invalid={error?.field === "actual"}
               />
             </div>
             <div>
-              <FieldLabel>实际结束</FieldLabel>
+              <FieldLabel>{t("drawer.actualEnd")}</FieldLabel>
               <DateTimePicker
                 value={draft.actualEnd}
                 onChange={(v) => patch({ actualEnd: v })}
-                placeholder="未记录"
-                ariaLabel="实际结束时间"
+                placeholder={t("drawer.actualHint")}
+                ariaLabel={t("drawer.actualEnd")}
                 invalid={error?.field === "actual"}
               />
             </div>
@@ -286,14 +288,14 @@ export function TaskDrawer({ task, lists, owners = [], onClose, focusTitle = fal
               }}
               className="rounded border border-line bg-panel px-1.5 py-0.5 text-ink-soft transition hover:border-accent/50"
             >
-              现在开始
+              {t("drawer.startNow")}
             </button>
             <button
               type="button"
               onClick={() => patch({ actualEnd: toLocalInput(new Date()) })}
               className="rounded border border-line bg-panel px-1.5 py-0.5 text-ink-soft transition hover:border-accent/50"
             >
-              现在结束
+              {t("drawer.endNow")}
             </button>
             {(draft.actualStart || draft.actualEnd) && (
               <button
@@ -301,17 +303,17 @@ export function TaskDrawer({ task, lists, owners = [], onClose, focusTitle = fal
                 onClick={() => patch({ actualStart: null, actualEnd: null })}
                 className="ml-auto text-danger hover:underline"
               >
-                清除
+                {t("drawer.clear")}
               </button>
             )}
           </div>
           {plannedMin !== null && actualMin !== null && (
             <div className="mt-2 flex items-baseline gap-2 border-t border-softline pt-2 text-[16.5px]">
-              <span className="text-faint">与计划相比</span>
+              <span className="text-faint">{t("drawer.vsPlanned")}</span>
               <span className="num font-medium text-ink-soft">
                 {actualMin - plannedMin === 0
-                  ? "持平"
-                  : `${actualMin - plannedMin > 0 ? "多用" : "少用"} ${fmtDur(
+                  ? t("drawer.even")
+                  : `${actualMin - plannedMin > 0 ? t("drawer.over") : t("drawer.under")} ${fmtDur(
                       Math.abs(actualMin - plannedMin),
                     )}`}
               </span>
@@ -328,13 +330,13 @@ export function TaskDrawer({ task, lists, owners = [], onClose, focusTitle = fal
         {/* 属性 */}
         <div className="mt-4 grid grid-cols-2 gap-2">
           <div>
-            <FieldLabel>清单</FieldLabel>
+            <FieldLabel>{t("drawer.list")}</FieldLabel>
             <select
               value={draft.listId ?? ""}
               onChange={(e) => patch({ listId: e.target.value || null })}
               className="w-full rounded-lg border border-line bg-panel px-2.5 py-2 text-[18px] outline-none focus:border-accent/50"
             >
-              <option value="">无清单</option>
+              <option value="">{t("drawer.noList")}</option>
               {lists.map((l) => (
                 <option key={l.id} value={l.id}>
                   {l.name}
@@ -343,7 +345,7 @@ export function TaskDrawer({ task, lists, owners = [], onClose, focusTitle = fal
             </select>
           </div>
           <div>
-            <FieldLabel>优先级</FieldLabel>
+            <FieldLabel>{t("drawer.priority")}</FieldLabel>
             <select
               value={draft.priority}
               onChange={(e) =>
@@ -351,8 +353,8 @@ export function TaskDrawer({ task, lists, owners = [], onClose, focusTitle = fal
               }
               className="w-full rounded-lg border border-line bg-panel px-2.5 py-2 text-[18px] outline-none focus:border-accent/50"
             >
-              <option value={0}>无</option>
-              <option value={1}>P0 最高</option>
+              <option value={0}>{t("common.none")}</option>
+              <option value={1}>{t("drawer.prio0")}</option>
               <option value={2}>P1</option>
               <option value={3}>P2</option>
             </select>
@@ -361,14 +363,14 @@ export function TaskDrawer({ task, lists, owners = [], onClose, focusTitle = fal
 
         {/* 所属人 */}
         <div className="mt-2">
-          <FieldLabel>所属人</FieldLabel>
+          <FieldLabel>{t("drawer.owner")}</FieldLabel>
           <select
             value={draft.owner ?? ""}
             onChange={(e) => patch({ owner: e.target.value || null })}
-            aria-label="所属人"
+            aria-label={t("drawer.owner")}
             className="w-full rounded-lg border border-line bg-panel px-2.5 py-2 text-[18px] text-ink outline-none focus:border-accent/50"
           >
-            <option value="">未指派</option>
+            <option value="">{t("drawer.unassigned")}</option>
             {owners.map((name) => (
               <option key={name} value={name}>
                 {name}
@@ -381,12 +383,12 @@ export function TaskDrawer({ task, lists, owners = [], onClose, focusTitle = fal
         </div>
 
         <div className="mt-4">
-          <FieldLabel>备注</FieldLabel>
+          <FieldLabel>{t("drawer.notes")}</FieldLabel>
           <textarea
             value={draft.notes}
             onChange={(e) => patch({ notes: e.target.value })}
             rows={3}
-            placeholder="补充说明、链接、下一步…"
+            placeholder={t("drawer.notesPlaceholder")}
             className="w-full resize-none rounded-lg border border-line bg-panel px-2.5 py-2 text-[18px] leading-relaxed outline-none placeholder:text-faint focus:border-accent/50"
           />
         </div>
@@ -410,7 +412,7 @@ export function TaskDrawer({ task, lists, owners = [], onClose, focusTitle = fal
               : "text-danger hover:bg-danger-soft"
           }`}
         >
-          {confirmDelete ? "确认删除？" : "删除任务"}
+          {confirmDelete ? t("drawer.deleteConfirm") : t("drawer.deleteTask")}
         </button>
 
         <button
@@ -421,7 +423,7 @@ export function TaskDrawer({ task, lists, owners = [], onClose, focusTitle = fal
           }}
           className="rounded-lg border border-accent/40 bg-accent-soft px-3.5 py-1.5 text-[16.5px] font-medium text-accent transition hover:bg-accent hover:text-white"
         >
-          {draft.status === "done" ? "标记未完成" : "标记完成"}
+          {draft.status === "done" ? t("drawer.markUndone") : t("drawer.markDone")}
         </button>
       </div>
       </div>

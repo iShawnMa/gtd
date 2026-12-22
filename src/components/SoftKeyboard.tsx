@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { pinyinCandidates } from "./pinyinDict";
+import { useI18n } from "./I18nProvider";
 
 /** 直接把文字写进受控 input，并让 React 收到 input 事件 */
 function insertInto(el: HTMLInputElement | HTMLTextAreaElement, text: string) {
@@ -64,6 +65,7 @@ function isEditable(el: EventTarget | null): el is HTMLInputElement | HTMLTextAr
 }
 
 export function SoftKeyboard({ enabled }: { enabled: boolean }) {
+  const { t } = useI18n();
   const [target, setTarget] = useState<HTMLInputElement | HTMLTextAreaElement | null>(null);
   const [hidden, setHidden] = useState(false);
   const [lang, setLang] = useState<"zh" | "en">("zh");
@@ -150,7 +152,7 @@ export function SoftKeyboard({ enabled }: { enabled: boolean }) {
     panel === "digit" ? DIGIT_ROWS : LETTER_ROWS;
 
   const nextPanel: Panel = panel === "letter" ? "digit" : "letter";
-  const panelLabel = panel === "letter" ? "数字" : "字母";
+  const panelLabel = panel === "letter" ? t("kb.digits") : t("kb.letters");
 
   return (
     <div className="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-panel/95 px-2 pb-2 pt-1.5 shadow-[0_-12px_28px_-18px_rgba(0,0,0,0.35)] backdrop-blur">
@@ -190,7 +192,7 @@ export function SoftKeyboard({ enabled }: { enabled: boolean }) {
                 ))
               ) : (
                 <span className="shrink-0 px-1 text-[15px] text-faint">
-                  无匹配，可切英文或点下面的短语
+                  {t("kb.noMatch")}
                 </span>
               )}
             </>
@@ -215,7 +217,7 @@ export function SoftKeyboard({ enabled }: { enabled: boolean }) {
           onClick={hide}
           className="shrink-0 rounded-full border border-line px-2 py-[3px] text-[15px] text-muted"
         >
-          收起键盘
+          {t("kb.hide")}
         </button>
       </div>
 
@@ -241,7 +243,7 @@ export function SoftKeyboard({ enabled }: { enabled: boolean }) {
             setPanel(nextPanel);
             setBuf("");
           }, "max-w-[72px]")}
-          {key("空格", () => commit(" "), "max-w-[110px]")}
+          {key(t("kb.space"), () => commit(" "), "max-w-[110px]")}
           {key("⌫", onBackspace, "max-w-[58px]")}
           {key("↵", onEnter, "max-w-[58px]")}
           <button
@@ -250,7 +252,7 @@ export function SoftKeyboard({ enabled }: { enabled: boolean }) {
             onClick={onEnter}
             className="flex h-10 flex-1 items-center justify-center rounded-md border border-accent/40 bg-accent-soft text-[16px] text-accent"
           >
-            完成
+            {t("kb.done")}
           </button>
         </div>
       </div>

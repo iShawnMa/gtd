@@ -4,7 +4,7 @@ import { useEffect } from "react";
 
 export const DEFAULT_TITLE = "时间账本 · GTD 时间利用可视化";
 
-/** 超过这个字符数就改成滚动显示 */
+/** 超过这个字符数就改成滚动显示（英文按字符算是中文的 1.8 倍左右，调用方可覆盖） */
 const SCROLL_CHARS = 22;
 /** 每步滚动间隔（毫秒） */
 const SCROLL_INTERVAL = 420;
@@ -18,19 +18,21 @@ const SEPARATOR = "　　·　　";
  */
 export function useDocumentTitle(
   text: string | null | undefined,
-  opts?: { forceScroll?: boolean },
+  opts?: { forceScroll?: boolean; fallback?: string; windowChars?: number },
 ) {
   const clean = (text ?? "").replace(/\s+/g, " ").trim();
   const forceScroll = opts?.forceScroll === true;
+  const fallback = opts?.fallback ?? DEFAULT_TITLE;
+  const windowChars = Math.max(8, opts?.windowChars ?? SCROLL_CHARS);
 
   useEffect(() => {
     if (!clean) {
-      document.title = DEFAULT_TITLE;
+      document.title = fallback;
       return;
     }
 
     const chars = Array.from(clean);
-    if (!forceScroll && chars.length <= SCROLL_CHARS) {
+    if (!forceScroll && chars.length <= windowChars) {
       document.title = clean;
       return;
     }
@@ -39,7 +41,7 @@ export function useDocumentTitle(
     let offset = 0;
     const tick = () => {
       let out = "";
-      for (let i = 0; i < SCROLL_CHARS; i += 1) {
+      for (let i = 0; i < windowChars; i += 1) {
         out += loop[(offset + i) % loop.length];
       }
       document.title = out;
@@ -50,7 +52,7 @@ export function useDocumentTitle(
 
     return () => {
       window.clearInterval(id);
-      document.title = DEFAULT_TITLE;
+      document.title = fallback;
     };
-  }, [clean, forceScroll]);
+  }, [clean, forceScroll, fallback, windowChars]);
 }

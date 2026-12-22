@@ -2,6 +2,8 @@
 
 import { useState } from "react";
 import { INTERRUPT_REASONS } from "@/lib/pomodoro";
+import { translateReason } from "@/lib/i18n";
+import { useI18n } from "../I18nProvider";
 
 interface Props {
   open: boolean;
@@ -11,6 +13,7 @@ interface Props {
 
 /** 打断原因面板：多选预设 + 一句话备注 */
 export function InterruptSheet({ open, onCancel, onConfirm }: Props) {
+  const { locale, t } = useI18n();
   const [picked, setPicked] = useState<string[]>([]);
   const [note, setNote] = useState("");
 
@@ -26,7 +29,7 @@ export function InterruptSheet({ open, onCancel, onConfirm }: Props) {
     <>
       <button
         type="button"
-        aria-label="关闭打断原因"
+        aria-label={t("pomo.sheet.close")}
         onClick={onCancel}
         className="fixed inset-0 z-40 cursor-default bg-ink/25"
       />
@@ -34,10 +37,8 @@ export function InterruptSheet({ open, onCancel, onConfirm }: Props) {
         style={{ transform: "translate(-50%, -50%)" }}
         className="fixed left-1/2 top-1/2 z-50 w-[min(440px,92vw)] rounded-2xl border border-line bg-panel p-4 shadow-[0_24px_60px_-20px_rgba(24,24,24,0.4)]"
       >
-        <h2 className="text-[20px] font-medium text-ink">这个番茄为什么被打断</h2>
-        <p className="mt-1 text-[16.5px] text-muted">
-          记录原因后，当前番茄立即结束，已专注的时长会保留。
-        </p>
+        <h2 className="text-[20px] font-medium text-ink">{t("pomo.sheet.title")}</h2>
+        <p className="mt-1 text-[16.5px] text-muted">{t("pomo.sheet.hint")}</p>
 
         <div className="mt-3 flex flex-wrap gap-1.5">
           {INTERRUPT_REASONS.map((name) => {
@@ -54,18 +55,18 @@ export function InterruptSheet({ open, onCancel, onConfirm }: Props) {
                     : "border-line text-ink-soft hover:border-accent/40 hover:text-accent"
                 }`}
               >
-                {name}
+                {translateReason(locale, name)}
               </button>
             );
           })}
         </div>
 
         <label className="mt-3 block">
-          <span className="mb-1 block text-[16.5px] text-muted">备注（选填）</span>
+          <span className="mb-1 block text-[16.5px] text-muted">{t("pomo.sheet.noteLabel")}</span>
           <input
             value={note}
             onChange={(e) => setNote(e.target.value.slice(0, 200))}
-            placeholder="例如：临时被叫去开会 20 分钟"
+            placeholder={t("pomo.sheet.notePlaceholder")}
             className="w-full rounded-lg border border-line bg-panel px-3 py-2 text-[18px] outline-none placeholder:text-faint focus:border-accent/50"
           />
         </label>
@@ -80,7 +81,7 @@ export function InterruptSheet({ open, onCancel, onConfirm }: Props) {
             }}
             className="rounded-lg border border-line px-3.5 py-1.5 text-[16.5px] text-ink-soft transition hover:border-accent/40"
           >
-            继续番茄
+            {t("pomo.sheet.keepGoing")}
           </button>
           <button
             type="button"
@@ -96,7 +97,7 @@ export function InterruptSheet({ open, onCancel, onConfirm }: Props) {
                 : "bg-danger hover:bg-danger/90"
             }`}
           >
-            结束并记录
+            {t("pomo.sheet.confirm")}
           </button>
         </div>
       </div>

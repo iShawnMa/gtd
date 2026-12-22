@@ -2,12 +2,14 @@
 
 # Time Ledger · GTD with a 24-hour timeline
 
+**English** · [简体中文](README.zh-CN.md)
+
 A GTD tool whose main view is a **24-hour horizontal axis**. A task is not just a status — it occupies a slot in time. Put the two together and your to-do list becomes a readable ledger of how a day actually gets spent, with a pomodoro timer to keep attention inside the slot you planned.
 
 - Frontend: Next.js 16 (App Router) + React 19 + Tailwind CSS 4
 - Backend: a single set of Route Handlers, state stored in SQLite via `node:sqlite` — no external services
 - Deploy: self-hosted (nginx + pm2 + standalone) or Vercel — see the trade-off notes below
-- UI language: currently **Chinese only** (copy lives inline in components; PRs for i18n are welcome)
+- UI language: **Chinese / English**, switchable at runtime from the top bar (no reload needed)
 
 ## Features
 
@@ -19,6 +21,7 @@ A GTD tool whose main view is a **24-hour horizontal axis**. A task is not just 
 - **Metrics**: time utilization (actual occupancy / viewport duration), planned load, conflicts, free blocks, per-list allocation, schedule deviation — all recomputed for the current viewport.
 - **Pomodoro** at `/timer`: presets 15/30/45/60 minutes plus a custom 15–120 range; interrupting a session requires a reason and ends the current pomodoro; interrupted sessions count toward focus minutes but not toward completed count; stats show completion rate, interrupt rate and top reasons.
 - **Tab title**: the board page shows the names of unfinished tasks whose planned interval covers *right now* (scrolling when there are several); the timer page counts down per second while a pomodoro is running.
+- **Bilingual UI**: one tap on the top-bar language button flips the whole interface between Chinese and English (dates, weekdays, priorities, pomodoro labels, stats and error messages included). The choice is stored in a cookie plus `localStorage`, and the first visit falls back to the browser language.
 - **PIN gate**: set `GTD_PIN` and a numeric keypad login appears, backed by an HMAC-signed cookie valid for 30 days.
 
 ## Quick start
@@ -60,7 +63,7 @@ Copy `.env.example` to `.env.local` (already git-ignored) and fill in what you n
 - File: `gtd.db` under `GTD_DATA_DIR` (WAL mode, plus `-wal` / `-shm`). Tables: `tasks`, `lists`, `settings`, `meta`, `pomodoros`.
 - SQLite is the source of truth; browser `localStorage` (key `gtd.state.v1`) is a mirror and offline fallback, so the UI still loads when the server is unreachable.
 - Reset: delete `gtd.db` (with `-wal`/`-shm`) and reload.
-- Export/import: the "数据" (Data) button in the top-right corner.
+- Export/import: the gear (system) menu in the top-right corner, next to list management and people management.
 
 ### API
 
@@ -192,10 +195,10 @@ The `pomodoros` table is created on startup with `CREATE TABLE IF NOT EXISTS`, s
 ```
 src/app              page entries (/ board, /timer pomodoro), /api route handlers, theme tokens
 src/components       sidebar, task drawer, timeline, metrics, pomodoro, PIN gate
-src/lib              types/time/layout/metrics/storage/colors/sample data, apiUrl prefix
+src/lib              types/time/layout/metrics/storage/colors/sample data, i18n dictionary, apiUrl prefix
 src/lib/server       SQLite access, session auth, pomodoro service
 src/store            single store (useReducer + Context, 300ms debounced writes)
-scripts              Tailwind v4 → legacy-browser CSS downgrade
+scripts              Tailwind v4 → legacy-browser CSS downgrade, i18n key checker
 ```
 
 ## Development
@@ -209,6 +212,14 @@ npm run lint       # eslint
 Every push runs `.github/workflows/ci.yml` on Node 22: `npm ci` → typecheck → lint → build. The lockfile's `resolved` entries all point at `registry.npmjs.org`; if the official registry is slow where you are, use `npm ci --registry=https://registry.npmmirror.com` locally (this does not modify the lockfile).
 
 > Legacy browser support: `scripts/css-legacy-postbuild.cjs` post-processes the CSS after `next build` to downgrade `@layer`, `color-mix()` and `oklab()`, using the targets in `package.json` `browserslist` (default `chrome >= 91`). Drop that step if all your users are on modern browsers.
+
+### Adding another language
+
+`src/lib/i18n.ts` is the single source of copy: a flat `key → string` map per locale, plus `translate()` with `{placeholder}` substitution. To add a language, extend `LOCALES`/`MESSAGES` with a new dictionary, then run:
+
+```bash
+node scripts/i18n-check.cjs   # reports missing keys and keys used in code but not defined
+```
 
 ## License
 

@@ -6,6 +6,7 @@ import type { Metrics } from "@/lib/metrics";
 import { fmtDur, fmtHM } from "@/lib/time";
 import { taskTitle } from "@/lib/task-title";
 import { DEFAULT_LIST_COLOR, withAlpha } from "@/lib/color";
+import { useI18n } from "../I18nProvider";
 
 interface Props {
   layout: DayLayout;
@@ -14,6 +15,7 @@ interface Props {
 }
 
 export function Insights({ layout, lists, metrics }: Props) {
+  const { locale, t } = useI18n();
   const blocks = [...metrics.freeBlocks]
     .sort((a, b) => b.end - b.start - (a.end - a.start))
     .slice(0, 4);
@@ -29,7 +31,7 @@ export function Insights({ layout, lists, metrics }: Props) {
       const list = lists.find((l) => l.id === id);
       return {
         id,
-        name: list?.name ?? "无清单",
+        name: list?.name ?? t("metrics.noList"),
         color: list?.color ?? DEFAULT_LIST_COLOR,
         minutes,
       };
@@ -53,15 +55,18 @@ export function Insights({ layout, lists, metrics }: Props) {
       <section className="rounded-xl border border-softline bg-paper/45 p-3.5">
         <div className="mb-2.5 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
           <h3 className="text-[16.5px] font-medium tracking-[0.1em] text-ink-soft">
-            空闲时段
+            {t("insights.freeHeading")}
           </h3>
           <span className="num text-[15px] text-faint">
-            共 {fmtDur(metrics.freeTotal)} · {metrics.freeBlocks.length} 块
+            {t("insights.freeTotal", {
+              dur: fmtDur(metrics.freeTotal),
+              n: metrics.freeBlocks.length,
+            })}
           </span>
         </div>
 
         {blocks.length === 0 ? (
-          <p className="py-3 text-[16.5px] text-faint">这一整天都被排满了，没有空闲块。</p>
+          <p className="py-3 text-[16.5px] text-faint">{t("insights.freeEmpty")}</p>
         ) : (
           <ul className="space-y-2">
             {blocks.map((b) => {
@@ -91,13 +96,15 @@ export function Insights({ layout, lists, metrics }: Props) {
       <section className="rounded-xl border border-softline bg-paper/45 p-3.5">
         <div className="mb-2.5 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
           <h3 className="text-[16.5px] font-medium tracking-[0.1em] text-ink-soft">
-            按清单的时间分配
+            {t("metrics.listAlloc")}
           </h3>
-          <span className="num text-[15px] text-faint">合计 {fmtDur(total)}</span>
+          <span className="num text-[15px] text-faint">
+            {t("metrics.listTotal", { dur: fmtDur(total) })}
+          </span>
         </div>
 
         {total === 0 ? (
-          <p className="py-3 text-[16.5px] text-faint">还没有安排任何区间任务。</p>
+          <p className="py-3 text-[16.5px] text-faint">{t("insights.listEmpty")}</p>
         ) : (
           <>
             <div className="flex h-2 w-full overflow-hidden rounded-full bg-softline">
@@ -133,26 +140,28 @@ export function Insights({ layout, lists, metrics }: Props) {
       <section className="rounded-xl border border-softline bg-paper/45 p-3.5 md:col-span-2">
         <div className="mb-2.5 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
           <h3 className="text-[16.5px] font-medium tracking-[0.1em] text-ink-soft">
-            执行偏差（实际 − 计划）
+            {t("metrics.deviation")}
           </h3>
           <span className="num text-[15px] text-faint">
-            {deviations.length > 0 ? `${deviations.length} 项有实际记录` : "尚无实际记录"}
+            {deviations.length > 0
+              ? t("metrics.deviationCount", { n: deviations.length })
+              : t("insights.deviationEmptyCount")}
           </span>
         </div>
 
         {deviations.length === 0 ? (
-          <p className="py-2 text-[16.5px] text-faint">
-            给任务填写「实际开始 / 实际结束」，这里会显示计划与实际的差距。
-          </p>
+          <p className="py-2 text-[16.5px] text-faint">{t("insights.deviationEmpty")}</p>
         ) : (
           <ul className="space-y-1.5">
             {deviations.map((d) => (
               <li key={d.task.id} className="flex items-center gap-2.5 text-[16.5px]">
-                <span className="truncate text-ink-soft">{taskTitle(d.task.title)}</span>
+                <span className="truncate text-ink-soft">{taskTitle(d.task.title, locale)}</span>
                 <span className="num ml-auto shrink-0 text-faint">
-                  计划 {fmtDur(d.planned)}
+                  {t("metrics.plannedShort", { dur: fmtDur(d.planned) })}
                 </span>
-                <span className="num shrink-0 text-ink-soft">实际 {fmtDur(d.actual)}</span>
+                <span className="num shrink-0 text-ink-soft">
+                  {t("metrics.actualShort", { dur: fmtDur(d.actual) })}
+                </span>
                 <span
                   className={`num w-16 shrink-0 rounded-full px-1.5 py-0.5 text-center text-[15px] ${
                     d.delta === 0
@@ -162,7 +171,7 @@ export function Insights({ layout, lists, metrics }: Props) {
                         : "bg-accent-soft text-accent"
                   }`}
                 >
-                  {d.delta === 0 ? "持平" : `${d.delta > 0 ? "+" : "−"}${fmtDur(Math.abs(d.delta))}`}
+                  {d.delta === 0 ? t("drawer.even") : `${d.delta > 0 ? "+" : "−"}${fmtDur(Math.abs(d.delta))}`}
                 </span>
               </li>
             ))}

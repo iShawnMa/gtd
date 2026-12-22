@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { useI18n } from "./I18nProvider";
 
 const BASE_PATH = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
 const SESSION_URL = `${BASE_PATH}/api/auth/session`;
@@ -15,6 +16,7 @@ type Status = "checking" | "locked" | "open";
  * - 未登录：只渲染数字键盘，不挂载应用，避免 401 刷屏
  */
 export function LoginGate({ children }: { children: React.ReactNode }) {
+  const { t } = useI18n();
   const [status, setStatus] = useState<Status>("checking");
   const [pin, setPin] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -52,15 +54,21 @@ export function LoginGate({ children }: { children: React.ReactNode }) {
         setStatus("open");
         return;
       }
-      const json = (await res.json().catch(() => null)) as { error?: string } | null;
-      setError(json?.error ?? `登录失败（HTTP ${res.status}）`);
+      // 服务端只回状态码，文案由前端按语言渲染
+      setError(
+        res.status === 401
+          ? t("login.wrong")
+          : res.status === 429
+            ? t("login.tooMany")
+            : t("login.failed", { status: res.status }),
+      );
       setPin("");
     } catch {
-      setError("无法连接服务端");
+      setError(t("login.error"));
     } finally {
       setBusy(false);
     }
-  }, [busy, pin]);
+  }, [busy, pin, t]);
 
   // 实体键盘同样可用（桌面端更快），触屏设备用下面的数字键
   useEffect(() => {
@@ -90,7 +98,7 @@ export function LoginGate({ children }: { children: React.ReactNode }) {
   if (status === "checking") {
     return (
       <div className="flex min-h-screen items-center justify-center text-[15px] text-muted">
-        正在检查登录状态…
+        {t("login.checking")}
       </div>
     );
   }
@@ -103,8 +111,8 @@ export function LoginGate({ children }: { children: React.ReactNode }) {
   return (
     <div className="flex min-h-screen w-full flex-col items-center justify-center gap-5 px-4 py-8">
       <div className="text-center">
-        <div className="text-[22px] font-semibold text-ink">时间账本</div>
-        <div className="mt-1 text-[14px] text-muted">输入 PIN 后进入</div>
+        <div className="text-[22px] font-semibold text-ink">{t("app.title")}</div>
+        <div className="mt-1 text-[14px] text-muted">{t("login.prompt")}</div>
       </div>
 
       <div className="flex items-center gap-2 rounded-xl border border-line bg-panel px-5 py-3">
@@ -134,7 +142,7 @@ export function LoginGate({ children }: { children: React.ReactNode }) {
           }}
           className="flex h-14 items-center justify-center rounded-lg border border-line bg-paper text-[15px] text-muted"
         >
-          清空
+          {t("login.clear")}
         </button>
         <button
           type="button"
@@ -161,7 +169,7 @@ export function LoginGate({ children }: { children: React.ReactNode }) {
         disabled={!pin || busy}
         className="h-12 w-[300px] rounded-lg bg-accent text-[17px] font-medium text-white transition disabled:opacity-45"
       >
-        {busy ? "登录中…" : "登录"}
+        {busy ? t("login.submitting") : t("login.enter")}
       </button>
 
       <div className="h-5 text-[14px] text-danger">{error}</div>

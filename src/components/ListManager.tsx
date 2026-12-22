@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useStore } from "@/store/store";
 import { LIST_COLORS, withAlpha } from "@/lib/color";
+import { useI18n } from "./I18nProvider";
 
 interface Props {
   open: boolean;
@@ -22,6 +23,7 @@ function ColorPicker({
   const [open, setOpen] = useState(false);
   const [pos, setPos] = useState<{ top: number; left: number } | null>(null);
   const btnRef = useRef<HTMLButtonElement | null>(null);
+  const { t } = useI18n();
 
   const W = 168;
   const H = 112;
@@ -57,7 +59,7 @@ function ColorPicker({
       <button
         ref={btnRef}
         type="button"
-        aria-label={`${label} 颜色`}
+        aria-label={t("lists.colorOf", { label })}
         aria-expanded={open}
         onClick={() => setOpen((v) => !v)}
         className="flex h-[26px] w-[26px] items-center justify-center rounded-full border border-line transition hover:brightness-[1.03]"
@@ -70,13 +72,13 @@ function ColorPicker({
         <>
           <button
             type="button"
-            aria-label="关闭颜色面板"
+            aria-label={t("lists.closeColor")}
             onClick={() => setOpen(false)}
             className="fixed inset-0 z-30 cursor-default bg-transparent"
           />
           <div
             role="dialog"
-            aria-label={`${label} 可选颜色`}
+            aria-label={t("lists.colorsOf", { label })}
             className="fixed z-40 w-[168px] rounded-xl border border-line bg-panel p-2 shadow-[0_16px_36px_-16px_rgba(0,0,0,0.35)]"
             style={{ top: pos?.top ?? 0, left: pos?.left ?? 0, visibility: pos ? "visible" : "hidden" }}
           >
@@ -85,7 +87,7 @@ function ColorPicker({
                 <button
                   key={c}
                   type="button"
-                  aria-label={`选择颜色 ${c}`}
+                  aria-label={t("lists.pickColor", { color: c })}
                   onClick={() => {
                     onPick(c);
                     setOpen(false);
@@ -114,6 +116,7 @@ function ColorPicker({
 
 /** 清单管理：新建、改名、换色、删除（删清单不删任务，只清掉归属） */
 export function ListManager({ open, onClose }: Props) {
+  const { t } = useI18n();
   const { state, dispatch } = useStore();
   const [newName, setNewName] = useState("");
   const [newColor, setNewColor] = useState(LIST_COLORS[0]);
@@ -139,15 +142,15 @@ export function ListManager({ open, onClose }: Props) {
       <div className="mt-6 w-[min(560px,94vw)] rounded-2xl border border-line bg-panel shadow-[0_24px_60px_-24px_rgba(0,0,0,0.4)]">
         <div className="flex items-center justify-between border-b border-softline px-4 py-3">
           <div>
-            <h2 className="text-[20px] font-semibold text-ink">清单管理</h2>
+            <h2 className="text-[20px] font-semibold text-ink">{t("lists.title")}</h2>
             <p className="mt-0.5 text-[15px] text-faint">
-              清单用于给任务分组、上色，共 {lists.length} 个
+              {t("lists.subtitle", { n: lists.length })}
             </p>
           </div>
           <button
             type="button"
             onClick={onClose}
-            aria-label="关闭清单管理"
+            aria-label={t("lists.close")}
             className="rounded-md px-2 py-1 text-[24px] leading-none text-muted transition hover:bg-paper hover:text-ink"
           >
             ×
@@ -156,7 +159,7 @@ export function ListManager({ open, onClose }: Props) {
 
         <div className="thin-scroll max-h-[60vh] space-y-1.5 overflow-y-auto px-3 py-3">
           {lists.length === 0 && (
-            <p className="px-1 py-2 text-[16.5px] text-faint">还没有清单，先新建一个。</p>
+            <p className="px-1 py-2 text-[16.5px] text-faint">{t("lists.emptyNew")}</p>
           )}
           {lists.map((l) => {
             const count = countOf(l.id);
@@ -170,11 +173,11 @@ export function ListManager({ open, onClose }: Props) {
                   onChange={(e) =>
                     dispatch({ type: "updateList", id: l.id, patch: { name: e.target.value } })
                   }
-                  aria-label="清单名称"
+                  aria-label={t("lists.name")}
                   className="min-w-0 flex-1 rounded-md border border-transparent bg-transparent px-1 py-1 text-[18px] text-ink outline-none focus:border-accent/50"
                 />
                 <ColorPicker
-                  label={l.name || "清单"}
+                  label={l.name || t("lists.fallbackName")}
                   value={l.color}
                   onPick={(c) => dispatch({ type: "updateList", id: l.id, patch: { color: c } })}
                 />
@@ -182,7 +185,7 @@ export function ListManager({ open, onClose }: Props) {
                   className="num shrink-0 rounded-full px-2 py-[2px] text-[15px]"
                   style={{ color: withAlpha(l.color, 1), background: withAlpha(l.color, 0.12) }}
                 >
-                  {count} 条
+                  {t("lists.tasksCount", { n: count })}
                 </span>
                 <button
                   type="button"
@@ -200,7 +203,7 @@ export function ListManager({ open, onClose }: Props) {
                       : "text-danger hover:bg-danger-soft"
                   }`}
                 >
-                  {confirmId === l.id ? "确认删除" : "删除"}
+                  {confirmId === l.id ? t("lists.confirmDelete") : t("lists.delete")}
                 </button>
               </div>
             );
@@ -209,14 +212,14 @@ export function ListManager({ open, onClose }: Props) {
 
         <div className="border-t border-softline px-3 py-3">
           <div className="flex flex-wrap items-center gap-2">
-            <ColorPicker label="新清单" value={newColor} onPick={setNewColor} />
+            <ColorPicker label={t("lists.new")} value={newColor} onPick={setNewColor} />
             <input
               value={newName}
               onChange={(e) => setNewName(e.target.value)}
               onKeyDown={(e) => {
                 if (e.key === "Enter") add();
               }}
-              placeholder="新清单名称，回车添加"
+              placeholder={t("lists.namePlaceholder")}
               className="min-w-0 flex-1 rounded-lg border border-line bg-paper px-2.5 py-1.5 text-[18px] text-ink outline-none placeholder:text-faint focus:border-accent/50"
             />
             <button
@@ -224,11 +227,11 @@ export function ListManager({ open, onClose }: Props) {
               onClick={add}
               className="shrink-0 rounded-lg bg-accent px-3 py-1.5 text-[16.5px] font-medium text-white transition hover:bg-accent/90"
             >
-              新建清单
+              {t("lists.new")}
             </button>
           </div>
           <p className="mt-2 text-[15px] leading-relaxed text-faint">
-            删除清单不会删任务，任务会退回「无清单」。
+            {t("lists.deleteHint")}
           </p>
         </div>
       </div>

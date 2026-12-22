@@ -78,14 +78,15 @@ export function useCompactMode() {
     });
   }
 
-  const modeLabel =
+  /** 返回 i18n key，由调用方翻译 */
+  const modeLabelKey =
     mode === "auto"
       ? autoCompact
-        ? "自动 · 看板"
-        : "自动 · 桌面"
+        ? "mode.autoCompact"
+        : "mode.autoWide"
       : mode === "compact"
-        ? "看板模式"
-        : "桌面模式";
+        ? "mode.compact"
+        : "mode.wide";
 
-  return { compact, mode, modeLabel, cycle };
+  return { compact, mode, modeLabelKey, cycle };
 }

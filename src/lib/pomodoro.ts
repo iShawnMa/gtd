@@ -1,5 +1,7 @@
 export type PomodoroStatus = "running" | "completed" | "interrupted" | "cancelled";
 
+import type { Locale } from "./i18n";
+
 export interface Pomodoro {
   id: string;
   taskId: string | null;
@@ -44,11 +46,12 @@ export const INTERRUPT_REASONS = [
   "环境干扰",
 ];
 
-export const STATUS_LABEL: Record<PomodoroStatus, string> = {
-  running: "进行中",
-  completed: "已完成",
-  interrupted: "被打断",
-  cancelled: "已放弃",
+/** 状态 → 文案 key（显示处统一走 t()） */
+export const POMO_STATUS_KEY: Record<PomodoroStatus, string> = {
+  running: "pomo.status.running",
+  completed: "pomo.status.completed",
+  interrupted: "pomo.status.interrupted",
+  cancelled: "pomo.status.cancelled",
 };
 
 /** 秒 → mm:ss（超过一小时用 h:mm:ss） */
@@ -77,14 +80,21 @@ export function hhmm(iso: string | null): string {
   return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
 }
 
-export function dateLabel(iso: string): string {
+export function dateLabel(iso: string, locale: Locale = "zh"): string {
   const d = new Date(iso);
   const today = new Date();
   const sameDay =
     d.getFullYear() === today.getFullYear() &&
     d.getMonth() === today.getMonth() &&
     d.getDate() === today.getDate();
-  if (sameDay) return "今天";
+  if (sameDay) return locale === "en" ? "Today" : "今天";
+  if (locale === "en") {
+    const months = [
+      "Jan", "Feb", "Mar", "Apr", "May", "Jun",
+      "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
+    ];
+    return `${months[d.getMonth()]} ${d.getDate()}`;
+  }
   return `${d.getMonth() + 1}月${d.getDate()}日`;
 }
 

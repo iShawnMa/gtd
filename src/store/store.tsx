@@ -13,6 +13,7 @@ import {
 import type { AppState, Task } from "@/lib/types";
 import { uid } from "@/lib/id";
 import { buildSeed } from "@/lib/seed";
+import { useI18n } from "@/components/I18nProvider";
 import {
   STORAGE_KEY,
   fetchRemoteState,
@@ -151,6 +152,7 @@ interface StoreApi {
 const StoreContext = createContext<StoreApi | null>(null);
 
 export function StoreProvider({ children }: { children: ReactNode }) {
+  const { locale, t } = useI18n();
   const [state, setState] = useState<AppState | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const skipNextSave = useRef(false);
@@ -159,7 +161,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     let cancelled = false;
     // 兜底：10 秒还没结果就把原因显示出来，别让界面一直挂着
     const watchdog = window.setTimeout(() => {
-      if (!cancelled) setLoadError((e) => e ?? "10 秒内没有取到数据");
+      if (!cancelled) setLoadError((e) => e ?? t("store.timeout"));
     }, 10000);
 
     (async () => {
@@ -169,7 +171,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       } catch (e) {
         next = null;
         if (!cancelled) {
-          setLoadError(`连接服务端失败：${e instanceof Error ? e.message : String(e)}`);
+          setLoadError(
+            t("store.connectFailed", { msg: e instanceof Error ? e.message : String(e) }),
+          );
         }
       }
       if (cancelled) return;
@@ -177,10 +181,12 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       if (!next) {
         // 数据库还是空的：优先把浏览器里已有的旧数据迁移进去，否则用示例数据
         try {
-          next = loadState() ?? buildSeed();
+          next = loadState() ?? buildSeed(locale);
         } catch (e) {
           if (!cancelled) {
-            setLoadError(`本地缓存不可用：${e instanceof Error ? e.message : String(e)}`);
+            setLoadError(
+              t("store.cacheFailed", { msg: e instanceof Error ? e.message : String(e) }),
+            );
           }
           return;
         }
@@ -206,6 +212,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       cancelled = true;
       window.clearTimeout(watchdog);
     };
+    // 只在挂载时加载一次；t/locale 仅用于文案与示例数据
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   // 持久化（300ms 防抖，单一写入口）：SQLite 为准，localStorage 作镜像
@@ -282,7 +290,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         className="flex h-screen flex-col items-center justify-center gap-2 bg-paper px-6 text-center text-sm text-muted"
         suppressHydrationWarning
       >
-        <span>正在读取数据…</span>
+        <span>{t("store.loading")}</span>
         <span
           id="load-diag"
           className="max-w-[78ch] text-xs break-all text-danger"
@@ -296,7 +304,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           onClick={() => window.location.reload()}
           className="mt-1 rounded-md border border-line bg-panel px-3 py-1 text-xs text-ink-soft hover:bg-ink/5"
         >
-          重试
+          {t("store.retry")}
         </button>
         <script
           // 脚本还没跑起来时也能把错误显示出来（放在 SSR 首屏里，不依赖 hydration）

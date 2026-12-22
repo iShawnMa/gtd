@@ -1,6 +1,9 @@
 export const DAY_MIN = 1440;
 
-const DAY_NAMES = ["周日", "周一", "周二", "周三", "周四", "周五", "周六"];
+const DAY_NAMES_ZH = ["周日", "周一", "周二", "周三", "周四", "周五", "周六"];
+const DAY_NAMES_EN = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+
+type LocaleLike = "zh" | "en";
 
 export function pad2(n: number): string {
   return n < 10 ? `0${n}` : String(n);
@@ -39,8 +42,9 @@ export function addDaysKey(key: string, n: number): string {
   return dateKey(d);
 }
 
-export function weekdayZh(key: string): string {
-  return DAY_NAMES[startOfDayKey(key).getDay()];
+export function weekdayName(key: string, locale: LocaleLike = "zh"): string {
+  const d = startOfDayKey(key).getDay();
+  return (locale === "en" ? DAY_NAMES_EN : DAY_NAMES_ZH)[d];
 }
 
 /** 分钟数（可 >=1440）-> `09:30`，跨日自动归一；1440 显示为 `24:00` */
@@ -91,7 +95,10 @@ export function minuteGap(a: string | null, b: string | null): number | null {
   return (db.getTime() - da.getTime()) / 60000;
 }
 
-export function shortDate(key: string): string {
+export function shortDate(key: string, locale: LocaleLike = "zh"): string {
   const d = startOfDayKey(key);
+  if (locale === "en") {
+    return `${["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][d.getMonth()]} ${d.getDate()}`;
+  }
   return `${d.getMonth() + 1}月${d.getDate()}日`;
 }

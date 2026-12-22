@@ -7,7 +7,7 @@ import {
   MAX_MINUTES,
   MIN_MINUTES,
   PRESET_MINUTES,
-  STATUS_LABEL,
+  POMO_STATUS_KEY,
   clampMinutes,
   dateLabel,
   fmtClock,
@@ -17,6 +17,8 @@ import {
   type PomodoroStats,
   type PomodoroStatus,
 } from "@/lib/pomodoro";
+import { translateReason } from "@/lib/i18n";
+import { useI18n } from "../I18nProvider";
 import { InterruptSheet } from "./InterruptSheet";
 import { useDocumentTitle } from "@/lib/useDocumentTitle";
 
@@ -33,10 +35,10 @@ type Active = {
 
 type RangeKey = "today" | "7d" | "all";
 
-const RANGE_LABEL: Record<RangeKey, string> = {
-  today: "今日",
-  "7d": "近 7 天",
-  all: "全部",
+const RANGE_KEY: Record<RangeKey, string> = {
+  today: "pomo.range.today",
+  "7d": "pomo.range.7d",
+  all: "pomo.range.all",
 };
 
 function rangeParams(range: RangeKey): { from?: string; to?: string } {
@@ -94,6 +96,7 @@ function beep() {
 }
 
 export function PomodoroPage() {
+  const { locale, t } = useI18n();
   const [owners, setOwners] = useState<string[]>([]);
   const [ownerFilter, setOwnerFilter] = useState<string | null>(null);
   const [minutes, setMinutes] = useState(() => {
@@ -160,7 +163,7 @@ export function PomodoroPage() {
         cache: "no-store",
       });
       if (!res.ok) {
-        if (res.status === 401) setMsg("登录已失效，请重新登录");
+        if (res.status === 401) setMsg(t("pomo.sessionExpired"));
         return;
       }
       const data = (await res.json()) as {
@@ -190,7 +193,7 @@ export function PomodoroPage() {
     } catch {
       // 断网时保留本地视图
     }
-  }, [range, ownerFilter]);
+  }, [range, ownerFilter, t]);
 
   useEffect(() => {
     // 放到下一轮事件循环，避免在 effect 内同步触发级联渲染
@@ -217,16 +220,15 @@ export function PomodoroPage() {
           }),
         });
         if (!res.ok) {
-          const data = (await res.json().catch(() => ({}))) as { error?: string };
-          setMsg(data.error ?? "保存番茄记录失败");
+          setMsg(t("pomo.saveFailed"));
         } else if (status === "completed") {
           beep();
-          setMsg("番茄完成，休息一下");
+          setMsg(t("pomo.doneMsg"));
         } else if (status === "interrupted") {
-          setMsg("已记录打断原因");
+          setMsg(t("pomo.interruptMsg"));
         }
       } catch {
-        setMsg("网络异常，番茄未能保存");
+        setMsg(t("pomo.networkFailed"));
       } finally {
         setBusy(false);
       }
@@ -234,7 +236,7 @@ export function PomodoroPage() {
       writeStoredActive(null);
       void reload();
     },
-    [active, reload],
+    [active, reload, t],
   );
 
   // 到点自动完成（用绝对时间判断，切标签/休眠都不漂）
@@ -272,12 +274,12 @@ export function PomodoroPage() {
         };
         setActive(next);
         writeStoredActive(next);
-        setMsg("已恢复进行中的番茄");
+        setMsg(t("pomo.resumed"));
         await reload();
         return;
       }
       if (!res.ok || !data.record) {
-        setMsg(data.error ?? "开始失败");
+        setMsg(t("pomo.startFailed"));
         return;
       }
       if (data.serverNow) {
@@ -297,7 +299,7 @@ export function PomodoroPage() {
       localStorage.setItem(LS_MINUTES, String(minutes));
       await reload();
     } catch {
-      setMsg("网络异常，无法开始");
+      setMsg(t("pomo.networkStart"));
     } finally {
       setBusy(false);
     }
@@ -318,12 +320,16 @@ export function PomodoroPage() {
   const progress = active ? Math.min(1, 1 - remainSec / Math.max(1, totalSec)) : 0;
 
   // 番茄进行中时标题栏按秒倒计时，切到别的标签页也能看见剩余时间
-  useDocumentTitle(active ? `${fmtClock(remainSec)} · 番茄钟` : "番茄钟");
+  useDocumentTitle(
+    active
+      ? t("pomo.taskTitle", { clock: fmtClock(remainSec) })
+      : t("pomo.plainTitle"),
+  );
 
   return (
     <div className="flex h-screen flex-col overflow-hidden bg-paper text-ink">
       <header className="flex shrink-0 flex-wrap items-center gap-3 border-b border-line bg-panel px-4 py-3">
-        <span className="text-[22.5px] font-semibold tracking-tight">番茄钟</span>
+        <span className="text-[22.5px] font-semibold tracking-tight">{t("pomo.title")}</span>
         <span className="text-[15px] tracking-[0.18em] text-faint">FOCUS</span>
         {msg && (
           <span className="rounded-full bg-accent-soft px-2.5 py-1 text-[16.5px] text-accent">
@@ -333,12 +339,12 @@ export function PomodoroPage() {
         <div className="ml-auto flex items-center gap-2">
           {owners.length > 0 && (
             <select
-              aria-label="番茄所属人"
+              aria-label={t("pomo.ownerFilter")}
               value={ownerFilter ?? ""}
               onChange={(e) => setOwnerFilter(e.target.value || null)}
               className="rounded-lg border border-line bg-panel px-2.5 py-1.5 text-[16.5px] text-ink outline-none focus:border-accent/50"
             >
-              <option value="">所有人</option>
+              <option value="">{t("bar.allPeople")}</option>
               {owners.map((name) => (
                 <option key={name} value={name}>
                   {name}
@@ -350,7 +356,7 @@ export function PomodoroPage() {
             href="/"
             className="rounded-lg border border-line px-3 py-1.5 text-[16.5px] text-ink-soft transition hover:border-accent/40 hover:text-accent"
           >
-            返回时间账本
+            {t("pomo.backToLedger")}
           </Link>
         </div>
       </header>
@@ -374,7 +380,7 @@ export function PomodoroPage() {
                     {fmtClock(remainSec)}
                   </span>
                   <span className="mt-2 text-[16.5px] text-muted">
-                    {active ? STATUS_LABEL.running : `${minutes} 分钟`}
+                    {active ? t(POMO_STATUS_KEY.running) : t("common.minutes", { n: minutes })}
                   </span>
                 </div>
               </div>
@@ -393,18 +399,18 @@ export function PomodoroPage() {
                     onClick={() => setSheet(true)}
                     className="rounded-lg border border-danger/40 bg-danger-soft px-3 py-2 text-[17px] font-medium text-danger transition hover:bg-danger hover:text-white"
                   >
-                    被打断
+                    {t("pomo.interrupt")}
                   </button>
                   <button
                     type="button"
                     disabled={busy}
                     onClick={() => {
-                      if (!window.confirm("放弃这个番茄？不会计入完成数和专注时长。")) return;
+                      if (!window.confirm(t("pomo.cancelConfirm"))) return;
                       void finish("cancelled");
                     }}
                     className="rounded-lg border border-line px-3 py-2 text-[17px] text-ink-soft transition hover:border-accent/40"
                   >
-                    放弃
+                    {t("pomo.giveUp")}
                   </button>
                 </div>
               </div>
@@ -425,7 +431,7 @@ export function PomodoroPage() {
                           : "border-line text-ink-soft hover:border-accent/40 hover:text-accent"
                       }`}
                     >
-                      {m} 分
+                      {t("common.minutesShort", { n: m })}
                     </button>
                   ))}
                   <div className="flex items-center gap-1">
@@ -436,21 +442,21 @@ export function PomodoroPage() {
                         if (e.key === "Enter") applyCustom();
                       }}
                       onBlur={applyCustom}
-                      placeholder="自定义"
+                      placeholder={t("pomo.custom")}
                       inputMode="numeric"
-                      aria-label={`自定义时长（${MIN_MINUTES}–${MAX_MINUTES} 分钟）`}
+                      aria-label={t("pomo.customAria", { min: MIN_MINUTES, max: MAX_MINUTES })}
                       className="num w-[84px] rounded-full border border-line bg-panel px-3 py-1 text-center text-[17px] outline-none placeholder:text-faint focus:border-accent/50"
                     />
-                    <span className="text-[15px] text-faint">分</span>
+                    <span className="text-[15px] text-faint">{t("pomo.minUnit")}</span>
                   </div>
                 </div>
 
                 <label className="mt-3 block">
-                  <span className="mb-1 block text-[16.5px] text-muted">这个番茄做什么（选填）</span>
+                  <span className="mb-1 block text-[16.5px] text-muted">{t("pomo.labelLabel")}</span>
                   <input
                     value={label}
                     onChange={(e) => setLabel(e.target.value.slice(0, 100))}
-                    placeholder="例如：写 GTD 番茄钟页面"
+                    placeholder={t("pomo.labelPlaceholder")}
                     className="w-full rounded-lg border border-line bg-panel px-3 py-2 text-[18px] outline-none placeholder:text-faint focus:border-accent/50"
                   />
                 </label>
@@ -461,7 +467,7 @@ export function PomodoroPage() {
                   onClick={() => void start()}
                   className="mt-3 w-full rounded-xl bg-accent px-4 py-2.5 text-[19.5px] font-medium text-white transition hover:bg-accent/90 disabled:opacity-60"
                 >
-                  开始 {minutes} 分钟番茄
+                  {t("pomo.startMinutes", { n: minutes })}
                 </button>
               </div>
             )}
@@ -471,9 +477,11 @@ export function PomodoroPage() {
           <section className="min-w-0 flex-1">
             <div className="rounded-2xl border border-line bg-panel p-4">
               <div className="flex items-center justify-between">
-                <span className="text-[16.5px] font-medium tracking-[0.08em] text-accent">统计</span>
+                <span className="text-[16.5px] font-medium tracking-[0.08em] text-accent">
+                  {t("pomo.stats")}
+                </span>
                 <div className="flex gap-1">
-                  {(Object.keys(RANGE_LABEL) as RangeKey[]).map((k) => (
+                  {(Object.keys(RANGE_KEY) as RangeKey[]).map((k) => (
                     <button
                       key={k}
                       type="button"
@@ -484,18 +492,31 @@ export function PomodoroPage() {
                           : "border-line text-muted hover:border-accent/40"
                       }`}
                     >
-                      {RANGE_LABEL[k]}
+                      {t(RANGE_KEY[k])}
                     </button>
                   ))}
                 </div>
               </div>
 
               <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
-                <Stat label="完成" value={String(stats?.completed ?? 0)} unit="个" />
-                <Stat label="专注" value={String(stats?.focusMin ?? 0)} unit="分钟" />
-                <Stat label="被打断" value={String(stats?.interrupted ?? 0)} unit="次" tone="danger" />
                 <Stat
-                  label="中断率"
+                  label={t("pomo.statCompleted")}
+                  value={String(stats?.completed ?? 0)}
+                  unit={t("pomo.unitCount")}
+                />
+                <Stat
+                  label={t("pomo.statFocusShort")}
+                  value={String(stats?.focusMin ?? 0)}
+                  unit={t("pomo.unitMinute")}
+                />
+                <Stat
+                  label={t("pomo.statInterrupted")}
+                  value={String(stats?.interrupted ?? 0)}
+                  unit={t("pomo.unitTimes")}
+                  tone="danger"
+                />
+                <Stat
+                  label={t("pomo.statInterruptRate")}
                   value={stats ? `${Math.round(stats.interruptRate * 100)}` : "0"}
                   unit="%"
                 />
@@ -503,14 +524,14 @@ export function PomodoroPage() {
 
               {stats && stats.topReasons.length > 0 && (
                 <div className="mt-3 border-t border-softline pt-3">
-                  <span className="text-[16px] text-muted">打断原因 Top</span>
+                  <span className="text-[16px] text-muted">{t("pomo.reasons")}</span>
                   <div className="mt-2 space-y-1.5">
                     {stats.topReasons.map((r) => {
                       const max = stats.topReasons[0]?.count || 1;
                       return (
                         <div key={r.reason} className="flex items-center gap-2">
                           <span className="w-[92px] shrink-0 truncate text-[16.5px] text-ink-soft">
-                            {r.reason}
+                            {translateReason(locale, r.reason)}
                           </span>
                           <div className="h-2 flex-1 rounded-full bg-softline">
                             <div
@@ -530,14 +551,16 @@ export function PomodoroPage() {
             <div className="mt-4 rounded-2xl border border-line bg-panel p-4">
               <div className="flex items-center justify-between">
                 <span className="text-[16.5px] font-medium tracking-[0.08em] text-ink-soft">
-                  记录
+                  {t("pomo.history")}
                 </span>
-                <span className="num text-[15px] text-faint">共 {records.length} 条</span>
+                <span className="num text-[15px] text-faint">
+                  {t("pomo.historyCount", { n: records.length })}
+                </span>
               </div>
 
               {records.length === 0 ? (
                 <p className="mt-4 text-center text-[16.5px] text-faint">
-                  还没有番茄记录，开始第一个吧。
+                  {t("pomo.emptyHistory")}
                 </p>
               ) : (
                 <ul className="mt-2 divide-y divide-softline">
@@ -592,6 +615,7 @@ function Stat({
 }
 
 function RecordRow({ record, showOwner }: { record: Pomodoro; showOwner: boolean }) {
+  const { locale, t } = useI18n();
   const reasons = splitReasons(record.reason);
   const badge =
     record.status === "completed"
@@ -607,21 +631,24 @@ function RecordRow({ record, showOwner }: { record: Pomodoro; showOwner: boolean
           {hhmm(record.startedAt)}–{hhmm(record.endedAt ?? record.endsAt)}
         </span>
         <span className={`rounded-full px-2 py-0.5 text-[15px] ${badge}`}>
-          {STATUS_LABEL[record.status]}
+          {t(POMO_STATUS_KEY[record.status])}
         </span>
         <span className="num text-[15px] text-muted">
           {record.status === "cancelled"
-            ? `计划 ${record.plannedMin} 分 · 未计时长`
+            ? t("pomo.rowCancelled", { n: record.plannedMin })
             : record.status === "running"
-              ? `计划 ${record.plannedMin} 分 · 计时中`
-              : `专注 ${fmtClock(record.focusSec)} / 计划 ${record.plannedMin} 分`}
+              ? t("pomo.rowRunning", { n: record.plannedMin })
+              : t("pomo.rowDone", {
+                  focus: fmtClock(record.focusSec),
+                  n: record.plannedMin,
+                })}
         </span>
         {showOwner && record.owner && (
           <span className="rounded-full border border-line px-2 py-0.5 text-[15px] text-ink-soft">
             {record.owner}
           </span>
         )}
-        <span className="ml-auto text-[15px] text-faint">{dateLabel(record.startedAt)}</span>
+        <span className="ml-auto text-[15px] text-faint">{dateLabel(record.startedAt, locale)}</span>
       </div>
 
       {record.label && (
@@ -635,7 +662,7 @@ function RecordRow({ record, showOwner }: { record: Pomodoro; showOwner: boolean
               key={r}
               className="rounded-md bg-danger-soft px-1.5 py-0.5 text-[15px] text-danger"
             >
-              {r}
+              {translateReason(locale, r)}
             </span>
           ))}
           {record.reasonNote && (
