@@ -157,6 +157,9 @@ const zh: Dict = {
   "status.done": "已完成",
 
   "drawer.edit": "编辑任务",
+  "drawer.new": "新建任务",
+  "drawer.start": "开始",
+  "drawer.end": "结束",
   "drawer.titlePlaceholder": "点击输入任务名称",
   "drawer.planned": "计划时间",
   "drawer.plannedStart": "计划开始",
@@ -502,6 +505,9 @@ const en: Dict = {
   "status.done": "Done",
 
   "drawer.edit": "Edit task",
+  "drawer.new": "New task",
+  "drawer.start": "Start",
+  "drawer.end": "End",
   "drawer.titlePlaceholder": "Click to name the task",
   "drawer.planned": "Planned",
   "drawer.plannedStart": "Planned start",

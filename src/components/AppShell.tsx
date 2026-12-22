@@ -103,6 +103,8 @@ export function AppShell() {
 
   // 新建后完全没改过的任务，关闭面板时直接丢弃，不留"未命名任务"
   const pristineRef = useRef<Map<string, string>>(new Map());
+  // 本次在面板里新建的任务：面板标题显示「新建任务」，收起后改回「编辑任务」
+  const [draftIsNew, setDraftIsNew] = useState(false);
   const snapshot = (t: (typeof state.tasks)[number]) =>
     JSON.stringify([
       t.title.trim(),
@@ -127,7 +129,11 @@ export function AppShell() {
   }
 
   function selectTask(id: string | null) {
-    if (id !== selectedId) discardPristine(selectedId);
+    if (id !== selectedId) {
+      discardPristine(selectedId);
+      // 收起上一个面板就代表这次「新建」结束了，再点开就是编辑
+      setDraftIsNew(false);
+    }
     setFocusTitle(false);
     setSelectedId(id);
   }
@@ -154,6 +160,7 @@ export function AppShell() {
     const task = newTask({ title: "", status: "todo", owner: ownerFilter });
     dispatch({ type: "addTask", task });
     pristineRef.current.set(task.id, snapshot(task));
+    setDraftIsNew(true);
     setFocusTitle(true);
     setSelectedId(task.id);
   }
@@ -171,6 +178,7 @@ export function AppShell() {
     });
     dispatch({ type: "addTask", task });
     // 从时间轴空白处新建：面板已带计划时间，不需要抢焦点
+    setDraftIsNew(true);
     setFocusTitle(!title);
     setSelectedId(task.id);
   }
@@ -276,6 +284,7 @@ export function AppShell() {
         lists={state.lists}
         owners={owners}
         focusTitle={focusTitle}
+        isNew={draftIsNew}
         onClose={() => {
           setFocusTitle(false);
           selectTask(null);

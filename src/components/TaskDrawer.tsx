@@ -31,19 +31,31 @@ interface Props {
   onClose: () => void;
   /** 新建任务时把光标直接放进标题框，省去再点一下 */
   focusTitle?: boolean;
+  /** 是否是刚新建、还没落定的任务：决定标题显示「新建任务」还是「编辑任务」 */
+  isNew?: boolean;
 }
 
 function FieldLabel({ children }: { children: ReactNode }) {
   return <label className="mb-1 block text-[16.5px] text-muted">{children}</label>;
 }
 
-export function TaskDrawer({ task, lists, owners = [], onClose, focusTitle = false }: Props) {
+export function TaskDrawer({
+  task,
+  lists,
+  owners = [],
+  onClose,
+  focusTitle = false,
+  isNew = false,
+}: Props) {
   const { dispatch } = useStore();
   const { t } = useI18n();
   const [draft, setDraft] = useState<Task | null>(task);
   const [error, setError] = useState<FieldError>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
-  const [copyState, setCopyState] = useState(() => t("drawer.saved"));
+  // 顶部保存状态；存 key 而不是成品文案，切语言时能跟着变
+  const [copyState, setCopyState] = useState<{ key: string; vars?: Record<string, string> }>({
+    key: "drawer.saved",
+  });
   const titleRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -104,11 +116,11 @@ export function TaskDrawer({ task, lists, owners = [], onClose, focusTitle = fal
     const err = validate(next, t);
     setError(err);
     if (err) {
-      setCopyState(t("drawer.unsaved"));
+      setCopyState({ key: "drawer.unsaved" });
       return;
     }
     dispatch({ type: "updateTask", id: next.id, patch: applied });
-    setCopyState(t("drawer.savedAt", { time: new Date().toTimeString().slice(0, 5) }));
+    setCopyState({ key: "drawer.savedAt", vars: { time: new Date().toTimeString().slice(0, 5) } });
   }
 
   const plannedMin = minuteGap(draft.plannedStart, draft.plannedEnd);
@@ -127,8 +139,10 @@ export function TaskDrawer({ task, lists, owners = [], onClose, focusTitle = fal
       <div className="fixed right-0 top-0 z-40 flex h-screen w-[560px] flex-col border-l border-line bg-panel shadow-[-16px_0_44px_-20px_rgba(20,20,20,0.28)]">
       <div className="flex shrink-0 items-center justify-between border-b border-softline px-5 py-3">
         <div className="flex items-center gap-2">
-          <span className="text-[16.5px] tracking-[0.12em] text-faint">{t("drawer.edit")}</span>
-          <span className="num text-[15px] text-faint">{copyState}</span>
+          <span className="text-[16.5px] tracking-[0.12em] text-faint">
+            {isNew ? t("drawer.new") : t("drawer.edit")}
+          </span>
+          <span className="num text-[15px] text-faint">{t(copyState.key, copyState.vars)}</span>
         </div>
         <button
           type="button"
@@ -181,7 +195,7 @@ export function TaskDrawer({ task, lists, owners = [], onClose, focusTitle = fal
 
           <div className="grid grid-cols-2 gap-2">
             <div>
-              <FieldLabel>{t("drawer.plannedStart")}</FieldLabel>
+              <FieldLabel>{t("drawer.start")}</FieldLabel>
               <DateTimePicker
                 value={draft.plannedStart}
                 onChange={(v) => patch({ plannedStart: v })}
@@ -191,7 +205,7 @@ export function TaskDrawer({ task, lists, owners = [], onClose, focusTitle = fal
               />
             </div>
             <div>
-              <FieldLabel>{t("drawer.plannedEnd")}</FieldLabel>
+              <FieldLabel>{t("drawer.end")}</FieldLabel>
               <DateTimePicker
                 value={draft.plannedEnd}
                 onChange={(v) => patch({ plannedEnd: v })}
@@ -259,7 +273,7 @@ export function TaskDrawer({ task, lists, owners = [], onClose, focusTitle = fal
           </div>
           <div className="grid grid-cols-2 gap-2">
             <div>
-              <FieldLabel>{t("drawer.actualStart")}</FieldLabel>
+              <FieldLabel>{t("drawer.start")}</FieldLabel>
               <DateTimePicker
                 value={draft.actualStart}
                 onChange={(v) => patch({ actualStart: v })}
@@ -269,7 +283,7 @@ export function TaskDrawer({ task, lists, owners = [], onClose, focusTitle = fal
               />
             </div>
             <div>
-              <FieldLabel>{t("drawer.actualEnd")}</FieldLabel>
+              <FieldLabel>{t("drawer.end")}</FieldLabel>
               <DateTimePicker
                 value={draft.actualEnd}
                 onChange={(v) => patch({ actualEnd: v })}
