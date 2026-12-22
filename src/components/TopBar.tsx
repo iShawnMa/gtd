@@ -20,10 +20,11 @@ interface Props {
   statsOpen: boolean;
   onToggleStats: () => void;
   onOpenLists: () => void;
+  onOpenOwners: () => void;
+  onOpenReasons: () => void;
   owners: string[];
   ownerFilter: string | null;
   onOwnerChange: (name: string | null) => void;
-  onOpenOwners: () => void;
 }
 
 /** 顶栏按钮统一用图标，标题栏文字在这里维护 */
@@ -116,6 +117,7 @@ export function TopBar({
   ownerFilter,
   onOwnerChange,
   onOpenOwners,
+  onOpenReasons,
 }: Props) {
   const { state, dispatch } = useStore();
   const { t, locale, toggleLocale } = useI18n();
@@ -412,6 +414,16 @@ export function TopBar({
                 className="block w-full rounded-md px-2.5 py-1.5 text-left text-[18px] text-ink-soft hover:bg-paper"
               >
                 {t("menu.owners")}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setMenuOpen(false);
+                  onOpenReasons();
+                }}
+                className="block w-full rounded-md px-2.5 py-1.5 text-left text-[18px] text-ink-soft hover:bg-paper"
+              >
+                {t("menu.reasons")}
               </button>
               <div className="my-1 h-px bg-softline" />
               <button

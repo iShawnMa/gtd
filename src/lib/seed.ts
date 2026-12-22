@@ -1,5 +1,6 @@
 import type { AppState, Task, TaskList } from "./types";
 import type { Locale } from "./i18n";
+import { DEFAULT_INTERRUPT_REASONS } from "./pomodoro";
 import { todayKey, toLocalInput, startOfDayKey } from "./time";
 import { uid } from "./id";
 
@@ -132,7 +133,11 @@ export function buildSeed(locale: Locale = "zh"): AppState {
     tasks,
     lists: LISTS[locale],
     owners: [],
-    settings: { defaultDuration: 60, showActual: true },
+    settings: {
+      defaultDuration: 60,
+      showActual: true,
+      interruptReasons: [...DEFAULT_INTERRUPT_REASONS],
+    },
     updatedAt: new Date().toISOString(),
   };
 }

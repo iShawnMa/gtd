@@ -36,7 +36,12 @@ export const PRESET_MINUTES = [15, 30, 45, 60];
 export const MIN_MINUTES = 15;
 export const MAX_MINUTES = 120;
 
-export const INTERRUPT_REASONS = [
+/**
+ * 内置打断原因：既是首次使用的默认值，也是界面配置清空后的回落值。
+ * 存库时按原文存取，显示层用 translateReason() 翻成当前语言，
+ * 所以用户自己新增的原因在任何语言下都原样显示。
+ */
+export const DEFAULT_INTERRUPT_REASONS = [
   "会议",
   "电话",
   "他人打断",
@@ -45,6 +50,24 @@ export const INTERRUPT_REASONS = [
   "走神分心",
   "环境干扰",
 ];
+
+/** 原因条数 / 单条长度的上限，避免界面塞满 */
+export const MAX_REASONS = 12;
+export const MAX_REASON_CHARS = 16;
+
+/** 把任意来源的原因列表洗干净：去空白、去重、截断超长、限制条数 */
+export function sanitizeReasons(input: unknown): string[] {
+  if (!Array.isArray(input)) return [...DEFAULT_INTERRUPT_REASONS];
+  const out: string[] = [];
+  for (const raw of input) {
+    if (typeof raw !== "string") continue;
+    const name = raw.trim().slice(0, MAX_REASON_CHARS);
+    if (!name || out.includes(name)) continue;
+    out.push(name);
+    if (out.length >= MAX_REASONS) break;
+  }
+  return out;
+}
 
 /** 状态 → 文案 key（显示处统一走 t()） */
 export const POMO_STATUS_KEY: Record<PomodoroStatus, string> = {

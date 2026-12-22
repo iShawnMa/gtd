@@ -2,6 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import type { AppState, Task, TaskList, TaskStatus } from "@/lib/types";
+import { sanitizeReasons } from "@/lib/pomodoro";
 
 /**
  * 数据文件：默认 <进程工作目录>/data/gtd.db
@@ -120,6 +121,16 @@ function parseOwners(raw: string | undefined): string[] {
   }
 }
 
+/** 打断原因列表存在 meta 里（JSON 数组），老库没有这个 key 时回落到默认值 */
+function parseReasons(raw: string | undefined): string[] {
+  if (!raw) return sanitizeReasons(null);
+  try {
+    return sanitizeReasons(JSON.parse(raw));
+  } catch {
+    return sanitizeReasons(null);
+  }
+}
+
 type TaskRow = {
   id: string;
   title: string;
@@ -187,6 +198,7 @@ export function readState(): AppState | null {
     settings: {
       defaultDuration: settingsRow ? Number(settingsRow.default_duration) || 60 : 60,
       showActual: settingsRow ? settingsRow.show_actual !== 0 : true,
+      interruptReasons: parseReasons(meta.get("interrupt_reasons")),
     },
     updatedAt: meta.get("updated_at") ?? new Date().toISOString(),
   };
@@ -245,6 +257,10 @@ export function writeState(state: AppState): void {
     );
     upsertSettings.run(state.settings?.defaultDuration ?? 60, state.settings?.showActual === false ? 0 : 1, now);
     upsertMeta.run("owners", JSON.stringify(normalizeOwners(state.owners)));
+    upsertMeta.run(
+      "interrupt_reasons",
+      JSON.stringify(sanitizeReasons(state.settings?.interruptReasons)),
+    );
     upsertMeta.run("updated_at", now);
     conn.exec("COMMIT");
   } catch (err) {

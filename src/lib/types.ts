@@ -32,6 +32,8 @@ export interface Settings {
   /** 一天默认时长（分钟），用于自动补全结束时间 */
   defaultDuration: number;
   showActual: boolean;
+  /** 番茄钟打断原因的可选列表（界面可配置，空数组时回落到内置默认值） */
+  interruptReasons: string[];
 }
 
 export interface AppState {

@@ -35,6 +35,27 @@ function readCookieLocale(): Locale | null {
 }
 
 /**
+ * 这台设备真正该用的语言：cookie → localStorage → 浏览器语言。
+ * 首屏示例数据（清单名、示例任务）也用它，所以别用 provider 里的 locale 代替——
+ * 那个值来自服务端 cookie，新访客身上永远是默认语言。
+ */
+export function resolveBrowserLocale(): Locale {
+  if (typeof window === "undefined") return DEFAULT_LOCALE;
+  const stored = (() => {
+    try {
+      return window.localStorage.getItem(LOCALE_STORAGE_KEY);
+    } catch {
+      return null;
+    }
+  })();
+  return (
+    readCookieLocale() ??
+    (isLocale(stored) ? stored : null) ??
+    detectLocale(navigator.languages ?? [navigator.language])
+  );
+}
+
+/**
  * 语言解析顺序：服务端 cookie（initialLocale）→ cookie → localStorage → 浏览器语言。
  * 首帧直接用服务端算好的语言（服务端 HTML 与客户端一致，不会有 hydration 差异），
  * 挂载后再按 localStorage / 浏览器语言校正一次，兼容只有 localStorage 的老用户。
@@ -51,18 +72,7 @@ export function I18nProvider({
   useEffect(() => {
     // 放到下一轮事件循环再写：避免在 effect 内同步 setState 触发级联渲染
     const id = window.setTimeout(() => {
-      const stored = (() => {
-        try {
-          return window.localStorage.getItem(LOCALE_STORAGE_KEY);
-        } catch {
-          return null;
-        }
-      })();
-      const resolved =
-        readCookieLocale() ??
-        (isLocale(stored) ? stored : null) ??
-        detectLocale(navigator.languages ?? [navigator.language]);
-      setLocaleState(resolved);
+      setLocaleState(resolveBrowserLocale());
     }, 0);
     return () => window.clearTimeout(id);
   }, []);

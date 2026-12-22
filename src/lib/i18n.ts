@@ -124,6 +124,7 @@ const zh: Dict = {
 
   "menu.lists": "清单管理…",
   "menu.owners": "人员管理…",
+  "menu.reasons": "打断原因…",
   "menu.export": "导出 JSON 备份",
   "menu.import": "从 JSON 导入",
   "menu.clear": "清空全部任务",
@@ -300,6 +301,18 @@ const zh: Dict = {
   "owners.count": "{n} 个任务",
   "owners.delete": "删除",
   "owners.deleteHint": "删除人员不会删除任务，任务的所属人会变成「未指派」。",
+
+  "reasons.title": "打断原因",
+  "reasons.subtitle": "番茄钟被打断时从这里点选，共 {n} 项",
+  "reasons.close": "关闭打断原因管理",
+  "reasons.emptyNew": "还没有可选项，先在下面加一个。",
+  "reasons.namePlaceholder": "新原因，回车添加",
+  "reasons.new": "新增原因",
+  "reasons.name": "原因名称",
+  "reasons.delete": "删除",
+  "reasons.confirmDelete": "确认删除",
+  "reasons.reset": "恢复默认",
+  "reasons.deleteHint": "删除或改名只影响以后的选择，已记录的番茄钟保留原来的原因。",
   "owners.empty": "还没有人员。",
   "owners.duplicate": "该姓名已存在",
 
@@ -453,6 +466,7 @@ const en: Dict = {
 
   "menu.lists": "Lists…",
   "menu.owners": "People…",
+  "menu.reasons": "Interrupt reasons…",
   "menu.export": "Export JSON backup",
   "menu.import": "Import from JSON",
   "menu.clear": "Clear all tasks",
@@ -632,6 +646,18 @@ const en: Dict = {
   "owners.deleteHint": "Removing a person keeps their tasks; they become “Unassigned”.",
   "owners.empty": "No people yet.",
   "owners.duplicate": "That name already exists",
+
+  "reasons.title": "Interrupt reasons",
+  "reasons.subtitle": "Pick one when a pomodoro is interrupted — {n} in total",
+  "reasons.close": "Close interrupt reason manager",
+  "reasons.emptyNew": "Nothing to pick yet — add one below.",
+  "reasons.namePlaceholder": "New reason, Enter to add",
+  "reasons.new": "Add reason",
+  "reasons.name": "Reason",
+  "reasons.delete": "Remove",
+  "reasons.confirmDelete": "Confirm",
+  "reasons.reset": "Restore defaults",
+  "reasons.deleteHint": "Removing or renaming only affects future picks; recorded pomodoros keep their original reason.",
 
   "pomo.title": "Pomodoro",
   "pomo.plainTitle": "Pomodoro",

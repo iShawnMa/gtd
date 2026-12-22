@@ -98,6 +98,7 @@ function beep() {
 export function PomodoroPage() {
   const { locale, t } = useI18n();
   const [owners, setOwners] = useState<string[]>([]);
+  const [reasons, setReasons] = useState<string[]>([]);
   const [ownerFilter, setOwnerFilter] = useState<string | null>(null);
   const [minutes, setMinutes] = useState(() => {
     if (typeof window === "undefined") return 30;
@@ -125,10 +126,13 @@ export function PomodoroPage() {
       try {
         const res = await fetch(apiUrl("/api/state"), { cache: "no-store" });
         if (!res.ok) return;
-        const data = (await res.json()) as { state?: { owners?: string[] } | null };
+        const data = (await res.json()) as {
+          state?: { owners?: string[]; settings?: { interruptReasons?: string[] } } | null;
+        };
         setOwners(data.state?.owners ?? []);
+        setReasons(data.state?.settings?.interruptReasons ?? []);
       } catch {
-        // 人员列表拿不到不影响计时
+        // 人员/原因列表拿不到不影响计时（原因回落到内置默认值）
       }
     })();
   }, []);
@@ -576,6 +580,7 @@ export function PomodoroPage() {
 
       <InterruptSheet
         open={sheet}
+        reasons={reasons}
         onCancel={() => setSheet(false)}
         onConfirm={(reason, note) => {
           setSheet(false);

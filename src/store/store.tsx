@@ -13,7 +13,8 @@ import {
 import type { AppState, Task } from "@/lib/types";
 import { uid } from "@/lib/id";
 import { buildSeed } from "@/lib/seed";
-import { useI18n } from "@/components/I18nProvider";
+import { DEFAULT_INTERRUPT_REASONS, MAX_REASON_CHARS, MAX_REASONS } from "@/lib/pomodoro";
+import { resolveBrowserLocale, useI18n } from "@/components/I18nProvider";
 import {
   STORAGE_KEY,
   fetchRemoteState,
@@ -34,6 +35,10 @@ export type Action =
   | { type: "addOwner"; name: string }
   | { type: "updateOwner"; from: string; to: string }
   | { type: "deleteOwner"; name: string }
+  | { type: "addReason"; name: string }
+  | { type: "updateReason"; from: string; to: string }
+  | { type: "deleteReason"; name: string }
+  | { type: "resetReasons" }
   | { type: "replaceState"; state: AppState }
   | { type: "clearTasks" };
 
@@ -132,6 +137,50 @@ function reduce(state: AppState, action: Action): AppState {
         ),
       });
 
+    // 打断原因只影响以后的选择；已记录的番茄钟保留原来的原因文本
+    case "addReason": {
+      const name = action.name.trim().slice(0, MAX_REASON_CHARS);
+      const reasons = state.settings.interruptReasons;
+      if (!name || reasons.includes(name) || reasons.length >= MAX_REASONS) return state;
+      return touch({
+        ...state,
+        settings: { ...state.settings, interruptReasons: [...reasons, name] },
+      });
+    }
+
+    case "updateReason": {
+      const to = action.to.trim().slice(0, MAX_REASON_CHARS);
+      const from = action.from;
+      if (!to || from === to) return state;
+      const reasons = state.settings.interruptReasons.map((n) => (n === from ? to : n));
+      return touch({
+        ...state,
+        settings: {
+          ...state.settings,
+          interruptReasons: reasons.filter((n, i) => reasons.indexOf(n) === i),
+        },
+      });
+    }
+
+    case "deleteReason": {
+      return touch({
+        ...state,
+        settings: {
+          ...state.settings,
+          interruptReasons: state.settings.interruptReasons.filter((n) => n !== action.name),
+        },
+      });
+    }
+
+    case "resetReasons":
+      return touch({
+        ...state,
+        settings: {
+          ...state.settings,
+          interruptReasons: [...DEFAULT_INTERRUPT_REASONS],
+        },
+      });
+
     case "replaceState":
       return action.state;
 
@@ -152,7 +201,7 @@ interface StoreApi {
 const StoreContext = createContext<StoreApi | null>(null);
 
 export function StoreProvider({ children }: { children: ReactNode }) {
-  const { locale, t } = useI18n();
+  const { t } = useI18n();
   const [state, setState] = useState<AppState | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const skipNextSave = useRef(false);
@@ -179,9 +228,12 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       if (cancelled) return;
 
       if (!next) {
-        // 数据库还是空的：优先把浏览器里已有的旧数据迁移进去，否则用示例数据
+        // 数据库还是空的：优先把浏览器里已有的旧数据迁移进去，否则用示例数据。
+        // 示例数据的语言按「这台设备」解析（cookie → localStorage → 浏览器语言），
+        // 不能读 provider 里的 locale：那是服务端 cookie 的镜像，新访客永远是默认语言，
+        // 而示例清单名一旦写进库就是普通数据，之后再切语言也不会变。
         try {
-          next = loadState() ?? buildSeed(locale);
+          next = loadState() ?? buildSeed(resolveBrowserLocale());
         } catch (e) {
           if (!cancelled) {
             setLoadError(
@@ -212,7 +264,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       cancelled = true;
       window.clearTimeout(watchdog);
     };
-    // 只在挂载时加载一次；t/locale 仅用于文案与示例数据
+    // 只在挂载时加载一次；t 仅用于错误文案
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 

@@ -1,4 +1,5 @@
 import type { AppState, Task, TaskList } from "./types";
+import { sanitizeReasons } from "./pomodoro";
 
 export const STORAGE_KEY = "gtd.state.v1";
 
@@ -52,6 +53,7 @@ export function normalizeState(raw: unknown): AppState | null {
     settings: {
       defaultDuration: Number(settingsObj.defaultDuration) || 60,
       showActual: settingsObj.showActual !== false,
+      interruptReasons: sanitizeReasons(settingsObj.interruptReasons),
     },
     updatedAt: typeof obj.updatedAt === "string" ? obj.updatedAt : new Date().toISOString(),
   };

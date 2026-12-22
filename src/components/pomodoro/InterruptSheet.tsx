@@ -1,23 +1,27 @@
 "use client";
 
 import { useState } from "react";
-import { INTERRUPT_REASONS } from "@/lib/pomodoro";
+import { DEFAULT_INTERRUPT_REASONS } from "@/lib/pomodoro";
 import { translateReason } from "@/lib/i18n";
 import { useI18n } from "../I18nProvider";
 
 interface Props {
   open: boolean;
+  /** 可选原因，来自设置（界面可配置）；为空时回落到内置默认值 */
+  reasons: string[];
   onCancel: () => void;
   onConfirm: (reason: string, note: string) => void;
 }
 
 /** 打断原因面板：多选预设 + 一句话备注 */
-export function InterruptSheet({ open, onCancel, onConfirm }: Props) {
+export function InterruptSheet({ open, reasons, onCancel, onConfirm }: Props) {
   const { locale, t } = useI18n();
   const [picked, setPicked] = useState<string[]>([]);
   const [note, setNote] = useState("");
 
   if (!open) return null;
+
+  const options = reasons.length > 0 ? reasons : DEFAULT_INTERRUPT_REASONS;
 
   function toggle(name: string) {
     setPicked((prev) =>
@@ -41,7 +45,7 @@ export function InterruptSheet({ open, onCancel, onConfirm }: Props) {
         <p className="mt-1 text-[16.5px] text-muted">{t("pomo.sheet.hint")}</p>
 
         <div className="mt-3 flex flex-wrap gap-1.5">
-          {INTERRUPT_REASONS.map((name) => {
+          {options.map((name) => {
             const on = picked.includes(name);
             return (
               <button
