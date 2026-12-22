@@ -13,7 +13,6 @@ import {
 import type { AppState, Task } from "@/lib/types";
 import { uid } from "@/lib/id";
 import { buildSeed } from "@/lib/seed";
-import { DEFAULT_INTERRUPT_REASONS, MAX_REASON_CHARS, MAX_REASONS } from "@/lib/pomodoro";
 import { resolveBrowserLocale, useI18n } from "@/components/I18nProvider";
 import {
   STORAGE_KEY,
@@ -35,10 +34,6 @@ export type Action =
   | { type: "addOwner"; name: string }
   | { type: "updateOwner"; from: string; to: string }
   | { type: "deleteOwner"; name: string }
-  | { type: "addReason"; name: string }
-  | { type: "updateReason"; from: string; to: string }
-  | { type: "deleteReason"; name: string }
-  | { type: "resetReasons" }
   | { type: "replaceState"; state: AppState }
   | { type: "clearTasks" };
 
@@ -135,50 +130,6 @@ function reduce(state: AppState, action: Action): AppState {
         tasks: state.tasks.map((t) =>
           t.listId === action.id ? { ...t, listId: null } : t,
         ),
-      });
-
-    // 打断原因只影响以后的选择；已记录的番茄钟保留原来的原因文本
-    case "addReason": {
-      const name = action.name.trim().slice(0, MAX_REASON_CHARS);
-      const reasons = state.settings.interruptReasons;
-      if (!name || reasons.includes(name) || reasons.length >= MAX_REASONS) return state;
-      return touch({
-        ...state,
-        settings: { ...state.settings, interruptReasons: [...reasons, name] },
-      });
-    }
-
-    case "updateReason": {
-      const to = action.to.trim().slice(0, MAX_REASON_CHARS);
-      const from = action.from;
-      if (!to || from === to) return state;
-      const reasons = state.settings.interruptReasons.map((n) => (n === from ? to : n));
-      return touch({
-        ...state,
-        settings: {
-          ...state.settings,
-          interruptReasons: reasons.filter((n, i) => reasons.indexOf(n) === i),
-        },
-      });
-    }
-
-    case "deleteReason": {
-      return touch({
-        ...state,
-        settings: {
-          ...state.settings,
-          interruptReasons: state.settings.interruptReasons.filter((n) => n !== action.name),
-        },
-      });
-    }
-
-    case "resetReasons":
-      return touch({
-        ...state,
-        settings: {
-          ...state.settings,
-          interruptReasons: [...DEFAULT_INTERRUPT_REASONS],
-        },
       });
 
     case "replaceState":

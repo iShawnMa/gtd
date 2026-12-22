@@ -9,7 +9,6 @@ import { TaskDrawer } from "./TaskDrawer";
 import { SoftKeyboard } from "./SoftKeyboard";
 import { ListManager } from "./ListManager";
 import { OwnerManager } from "./OwnerManager";
-import { InterruptReasonManager } from "./InterruptReasonManager";
 import { useCompactMode } from "@/lib/useCompactMode";
 import { useDocumentTitle } from "@/lib/useDocumentTitle";
 import { useI18n } from "./I18nProvider";
@@ -36,7 +35,6 @@ export function AppShell() {
   const [statsOpen, setStatsOpen] = useState(false);
   const [listsOpen, setListsOpen] = useState(false);
   const [ownersOpen, setOwnersOpen] = useState(false);
-  const [reasonsOpen, setReasonsOpen] = useState(false);
   const [focusTitle, setFocusTitle] = useState(false);
   const [ownerFilter, setOwnerFilter] = useState<string | null>(null);
   const { compact, modeLabelKey, cycle } = useCompactMode();
@@ -211,7 +209,6 @@ export function AppShell() {
         onToggleStats={() => setStatsOpen((v) => !v)}
         onOpenLists={() => setListsOpen(true)}
         onOpenOwners={() => setOwnersOpen(true)}
-        onOpenReasons={() => setReasonsOpen(true)}
         owners={owners}
         ownerFilter={activeOwner}
         onOwnerChange={(name) => {
@@ -288,8 +285,6 @@ export function AppShell() {
       <ListManager open={listsOpen} onClose={() => setListsOpen(false)} />
 
       <OwnerManager open={ownersOpen} onClose={() => setOwnersOpen(false)} />
-
-      <InterruptReasonManager open={reasonsOpen} onClose={() => setReasonsOpen(false)} />
 
       <SoftKeyboard enabled={compact} />
     </div>

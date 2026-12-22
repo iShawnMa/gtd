@@ -1,36 +1,45 @@
 "use client";
 
 import { useState } from "react";
-import { useStore } from "@/store/store";
 import { MAX_REASON_CHARS, MAX_REASONS } from "@/lib/pomodoro";
 import { translateReason } from "@/lib/i18n";
-import { useI18n } from "./I18nProvider";
+import { useI18n } from "../I18nProvider";
 
 interface Props {
   open: boolean;
+  /** 当前原因列表（受控，由番茄钟页面持有并负责持久化） */
+  reasons: string[];
+  onChange: (next: string[]) => void;
   onClose: () => void;
+  /** 恢复默认的回调；不传则只清空成本地默认值 */
+  onReset: () => void;
 }
 
 /**
  * 打断原因管理：番茄钟被打断时点选的选项列表。
  * 只影响以后的选择——已记录的番茄钟里存的是当时的原文，不会跟着改名。
  */
-export function InterruptReasonManager({ open, onClose }: Props) {
+export function InterruptReasonManager({ open, reasons, onChange, onClose, onReset }: Props) {
   const { locale, t } = useI18n();
-  const { state, dispatch } = useStore();
   const [newName, setNewName] = useState("");
   const [confirmName, setConfirmName] = useState<string | null>(null);
 
   if (!open) return null;
 
-  const reasons = state.settings.interruptReasons;
   const full = reasons.length >= MAX_REASONS;
 
   function add() {
-    const name = newName.trim();
+    const name = newName.trim().slice(0, MAX_REASON_CHARS);
     if (!name || reasons.includes(name) || full) return;
-    dispatch({ type: "addReason", name });
+    onChange([...reasons, name]);
     setNewName("");
+  }
+
+  function rename(from: string, to: string) {
+    const next = to.trim().slice(0, MAX_REASON_CHARS);
+    if (!next || next === from || reasons.includes(next)) return;
+    const list = reasons.map((n) => (n === from ? next : n));
+    onChange(list.filter((n, i) => list.indexOf(n) === i));
   }
 
   return (
@@ -78,7 +87,7 @@ export function InterruptReasonManager({ open, onClose }: Props) {
                       return;
                     }
                     if (!reasons.includes(next)) {
-                      dispatch({ type: "updateReason", from: name, to: next });
+                      rename(name, next);
                     } else {
                       e.target.value = label;
                     }
@@ -94,7 +103,7 @@ export function InterruptReasonManager({ open, onClose }: Props) {
                   type="button"
                   onClick={() => {
                     if (confirmName === name) {
-                      dispatch({ type: "deleteReason", name });
+                      onChange(reasons.filter((n) => n !== name));
                       setConfirmName(null);
                       return;
                     }
@@ -137,7 +146,7 @@ export function InterruptReasonManager({ open, onClose }: Props) {
             </button>
             <button
               type="button"
-              onClick={() => dispatch({ type: "resetReasons" })}
+              onClick={onReset}
               className="shrink-0 rounded-lg border border-line px-3 py-1.5 text-[16.5px] text-ink-soft transition hover:border-accent/40 hover:text-accent"
             >
               {t("reasons.reset")}

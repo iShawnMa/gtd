@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { apiUrl } from "@/lib/api";
 import {
+  DEFAULT_INTERRUPT_REASONS,
   MAX_MINUTES,
   MIN_MINUTES,
   PRESET_MINUTES,
@@ -12,6 +13,7 @@ import {
   dateLabel,
   fmtClock,
   hhmm,
+  sanitizeReasons,
   splitReasons,
   type Pomodoro,
   type PomodoroStats,
@@ -20,6 +22,7 @@ import {
 import { translateReason } from "@/lib/i18n";
 import { useI18n } from "../I18nProvider";
 import { InterruptSheet } from "./InterruptSheet";
+import { InterruptReasonManager } from "./InterruptReasonManager";
 import { useDocumentTitle } from "@/lib/useDocumentTitle";
 
 const LS_ACTIVE = "gtd.pomo.current";
@@ -99,6 +102,7 @@ export function PomodoroPage() {
   const { locale, t } = useI18n();
   const [owners, setOwners] = useState<string[]>([]);
   const [reasons, setReasons] = useState<string[]>([]);
+  const [reasonsOpen, setReasonsOpen] = useState(false);
   const [ownerFilter, setOwnerFilter] = useState<string | null>(null);
   const [minutes, setMinutes] = useState(() => {
     if (typeof window === "undefined") return 30;
@@ -130,7 +134,7 @@ export function PomodoroPage() {
           state?: { owners?: string[]; settings?: { interruptReasons?: string[] } } | null;
         };
         setOwners(data.state?.owners ?? []);
-        setReasons(data.state?.settings?.interruptReasons ?? []);
+        setReasons(sanitizeReasons(data.state?.settings?.interruptReasons));
       } catch {
         // 人员/原因列表拿不到不影响计时（原因回落到内置默认值）
       }
@@ -154,6 +158,45 @@ export function PomodoroPage() {
     const t = window.setTimeout(() => setMsg(null), 3000);
     return () => window.clearTimeout(t);
   }, [msg]);
+
+  /**
+   * 保存打断原因：先取最新的整份状态再合并 settings，
+   * 避免覆盖看板页同时写入的任务改动（整库覆盖写的接口只能整份提交）。
+   */
+  const saveReasons = useCallback(
+    async (next: string[]) => {
+      const clean = sanitizeReasons(next);
+      setReasons(clean);
+      try {
+        const res = await fetch(apiUrl("/api/state"), {
+          cache: "no-store",
+          signal: AbortSignal.timeout(5000),
+        });
+        if (!res.ok) {
+          setMsg(t("pomo.reasonsFailed"));
+          return;
+        }
+        const data = (await res.json()) as { state?: Record<string, unknown> | null };
+        if (!data.state) return;
+        const current = data.state;
+        const settings = (current.settings ?? {}) as Record<string, unknown>;
+        const put = await fetch(apiUrl("/api/state"), {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            ...current,
+            settings: { ...settings, interruptReasons: clean },
+            updatedAt: new Date().toISOString(),
+          }),
+          signal: AbortSignal.timeout(8000),
+        });
+        if (!put.ok) setMsg(t("pomo.reasonsFailed"));
+      } catch {
+        setMsg(t("pomo.reasonsFailed"));
+      }
+    },
+    [t],
+  );
 
   const reload = useCallback(async () => {
     const params = new URLSearchParams();
@@ -341,21 +384,6 @@ export function PomodoroPage() {
           </span>
         )}
         <div className="ml-auto flex items-center gap-2">
-          {owners.length > 0 && (
-            <select
-              aria-label={t("pomo.ownerFilter")}
-              value={ownerFilter ?? ""}
-              onChange={(e) => setOwnerFilter(e.target.value || null)}
-              className="rounded-lg border border-line bg-panel px-2.5 py-1.5 text-[16.5px] text-ink outline-none focus:border-accent/50"
-            >
-              <option value="">{t("bar.allPeople")}</option>
-              {owners.map((name) => (
-                <option key={name} value={name}>
-                  {name}
-                </option>
-              ))}
-            </select>
-          )}
           <Link
             href="/"
             className="rounded-lg border border-line px-3 py-1.5 text-[16.5px] text-ink-soft transition hover:border-accent/40 hover:text-accent"
@@ -369,6 +397,33 @@ export function PomodoroPage() {
         <div className="mx-auto flex max-w-[1100px] flex-col gap-4 lg:flex-row lg:items-start">
           {/* 计时区 */}
           <section className="w-full rounded-2xl border border-line bg-panel p-4 lg:w-[420px] lg:shrink-0">
+            {/* 所属人 + 打断原因：都放在时钟上方 */}
+            <div className="mb-2 flex flex-wrap items-center gap-2">
+              <label className="flex min-w-0 flex-1 items-center gap-2">
+                <span className="shrink-0 text-[16.5px] text-muted">{t("pomo.ownerLabel")}</span>
+                <select
+                  aria-label={t("pomo.ownerFilter")}
+                  value={ownerFilter ?? ""}
+                  onChange={(e) => setOwnerFilter(e.target.value || null)}
+                  className="min-w-0 flex-1 rounded-lg border border-line bg-paper px-2 py-1.5 text-[16.5px] text-ink outline-none focus:border-accent/50"
+                >
+                  <option value="">{t("bar.allPeople")}</option>
+                  {owners.map((name) => (
+                    <option key={name} value={name}>
+                      {name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <button
+                type="button"
+                onClick={() => setReasonsOpen(true)}
+                className="shrink-0 rounded-lg border border-line px-2.5 py-1.5 text-[16px] text-ink-soft transition hover:border-accent/40 hover:text-accent"
+              >
+                {t("pomo.reasonsLink")}
+              </button>
+            </div>
+
             <div className="flex items-center justify-center py-2">
               <div
                 style={{
@@ -586,6 +641,14 @@ export function PomodoroPage() {
           setSheet(false);
           void finish("interrupted", reason, note);
         }}
+      />
+
+      <InterruptReasonManager
+        open={reasonsOpen}
+        reasons={reasons}
+        onChange={(next) => void saveReasons(next)}
+        onReset={() => void saveReasons(DEFAULT_INTERRUPT_REASONS)}
+        onClose={() => setReasonsOpen(false)}
       />
     </div>
   );
