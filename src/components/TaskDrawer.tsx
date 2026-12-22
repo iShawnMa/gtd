@@ -209,7 +209,7 @@ export function TaskDrawer({
               <DateTimePicker
                 value={draft.plannedEnd}
                 onChange={(v) => patch({ plannedEnd: v })}
-                placeholder={t("drawer.plannedEndHint")}
+                placeholder={t("common.unscheduled")}
                 ariaLabel={t("drawer.plannedEnd")}
                 invalid={error?.field === "planned"}
               />
