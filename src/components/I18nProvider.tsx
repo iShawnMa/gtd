@@ -4,6 +4,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState } 
 import type { ReactNode } from "react";
 import {
   DEFAULT_LOCALE,
+  HTML_LANG,
   LOCALES,
   LOCALE_COOKIE,
   LOCALE_STORAGE_KEY,
@@ -34,12 +35,18 @@ function readCookieLocale(): Locale | null {
 }
 
 /**
- * 语言解析顺序：cookie → localStorage → 浏览器语言。
- * 首次渲染先给默认值（服务端 HTML 也是它，避免 hydration 不一致），
- * 挂载后立刻校正；因为页面内容本来就要等 store 从 localStorage 读出来，用户看不到闪烁。
+ * 语言解析顺序：服务端 cookie（initialLocale）→ cookie → localStorage → 浏览器语言。
+ * 首帧直接用服务端算好的语言（服务端 HTML 与客户端一致，不会有 hydration 差异），
+ * 挂载后再按 localStorage / 浏览器语言校正一次，兼容只有 localStorage 的老用户。
  */
-export function I18nProvider({ children }: { children: ReactNode }) {
-  const [locale, setLocaleState] = useState<Locale>(DEFAULT_LOCALE);
+export function I18nProvider({
+  children,
+  initialLocale,
+}: {
+  children: ReactNode;
+  initialLocale?: Locale;
+}) {
+  const [locale, setLocaleState] = useState<Locale>(initialLocale ?? DEFAULT_LOCALE);
 
   useEffect(() => {
     // 放到下一轮事件循环再写：避免在 effect 内同步 setState 触发级联渲染
@@ -61,7 +68,7 @@ export function I18nProvider({ children }: { children: ReactNode }) {
   }, []);
 
   useEffect(() => {
-    document.documentElement.lang = locale === "zh" ? "zh-CN" : "en";
+    document.documentElement.lang = HTML_LANG[locale];
   }, [locale]);
 
   const setLocale = useCallback((next: Locale) => {

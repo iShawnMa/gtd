@@ -21,6 +21,12 @@ export const LOCALE_SHORT: Record<Locale, string> = {
   en: "EN",
 };
 
+/** 写进 <html lang> 的值 */
+export const HTML_LANG: Record<Locale, string> = {
+  zh: "zh-CN",
+  en: "en",
+};
+
 export function isLocale(v: unknown): v is Locale {
   return v === "zh" || v === "en";
 }
@@ -75,6 +81,8 @@ const zh: Dict = {
   "app.subtitle": "GTD · 时间利用可视化",
   "app.docTitle": "时间账本 · GTD 时间利用可视化",
   "app.docTitleWith": "{names} · 时间账本",
+  "app.description":
+    "自托管的 GTD 任务管理：计划时间与实际时间双轨记录，24 小时时间轴可视化时间利用效率。",
 
   "common.close": "关闭",
   "common.cancel": "取消",
@@ -402,6 +410,8 @@ const en: Dict = {
   "app.subtitle": "GTD · time usage at a glance",
   "app.docTitle": "Time Ledger · GTD timeline",
   "app.docTitleWith": "{names} · Time Ledger",
+  "app.description":
+    "A self-hosted GTD task manager that tracks planned and actual time side by side and visualises time usage on a 24-hour timeline.",
 
   "common.close": "Close",
   "common.cancel": "Cancel",
