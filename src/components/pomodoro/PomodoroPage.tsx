@@ -28,6 +28,10 @@ import { useDocumentTitle } from "@/lib/useDocumentTitle";
 const LS_ACTIVE = "gtd.pomo.current";
 const LS_MINUTES = "gtd.pomo.minutes";
 
+/** 与看板顶栏系统菜单同一个齿轮图标 */
+const GEAR_PATH =
+  "M12 15.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1A1.7 1.7 0 0 0 4.6 8.6a1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.9.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.9V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z";
+
 type Active = {
   id: string;
   startedAt: string;
@@ -103,6 +107,8 @@ export function PomodoroPage() {
   const [owners, setOwners] = useState<string[]>([]);
   const [reasons, setReasons] = useState<string[]>([]);
   const [reasonsOpen, setReasonsOpen] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const menuRef = useRef<HTMLDivElement | null>(null);
   const [ownerFilter, setOwnerFilter] = useState<string | null>(null);
   const [minutes, setMinutes] = useState(() => {
     if (typeof window === "undefined") return 30;
@@ -158,6 +164,23 @@ export function PomodoroPage() {
     const t = window.setTimeout(() => setMsg(null), 3000);
     return () => window.clearTimeout(t);
   }, [msg]);
+
+  // 系统菜单：点外面（或按 Esc）收起
+  useEffect(() => {
+    if (!menuOpen) return;
+    const onDown = (e: PointerEvent) => {
+      if (!menuRef.current?.contains(e.target as Node)) setMenuOpen(false);
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setMenuOpen(false);
+    };
+    window.addEventListener("pointerdown", onDown);
+    window.addEventListener("keydown", onKey);
+    return () => {
+      window.removeEventListener("pointerdown", onDown);
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [menuOpen]);
 
   /**
    * 保存打断原因：先取最新的整份状态再合并 settings，
@@ -384,6 +407,50 @@ export function PomodoroPage() {
           </span>
         )}
         <div className="ml-auto flex items-center gap-2">
+          {/* 系统菜单：与看板顶栏的齿轮菜单同一套样式 */}
+          <div className="relative" ref={menuRef}>
+            <button
+              type="button"
+              onClick={() => setMenuOpen((v) => !v)}
+              title={t("pomo.systemMenu")}
+              aria-label={t("pomo.systemMenu")}
+              aria-expanded={menuOpen}
+              className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border transition ${
+                menuOpen
+                  ? "border-accent/50 bg-accent-soft text-accent"
+                  : "border-line text-ink-soft hover:border-accent/40 hover:text-accent"
+              }`}
+            >
+              <svg
+                width={20}
+                height={20}
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.8"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+                focusable="false"
+              >
+                <path d={GEAR_PATH} />
+              </svg>
+            </button>
+            {menuOpen && (
+              <div className="absolute right-0 top-[38px] z-20 w-[184px] rounded-xl border border-line bg-panel p-1.5 shadow-[0_14px_34px_-14px_rgba(0,0,0,0.3)]">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMenuOpen(false);
+                    setReasonsOpen(true);
+                  }}
+                  className="block w-full rounded-md px-2.5 py-1.5 text-left text-[18px] text-ink-soft hover:bg-paper"
+                >
+                  {t("pomo.reasonsLink")}
+                </button>
+              </div>
+            )}
+          </div>
           <Link
             href="/"
             className="rounded-lg border border-line px-3 py-1.5 text-[16.5px] text-ink-soft transition hover:border-accent/40 hover:text-accent"
@@ -397,7 +464,7 @@ export function PomodoroPage() {
         <div className="mx-auto flex max-w-[1100px] flex-col gap-4 lg:flex-row lg:items-start">
           {/* 计时区 */}
           <section className="w-full rounded-2xl border border-line bg-panel p-4 lg:w-[420px] lg:shrink-0">
-            {/* 所属人 + 打断原因：都放在时钟上方 */}
+            {/* 所属人：放在时钟上方 */}
             <div className="mb-2 flex flex-wrap items-center gap-2">
               <label className="flex min-w-0 flex-1 items-center gap-2">
                 <span className="shrink-0 text-[16.5px] text-muted">{t("pomo.ownerLabel")}</span>
@@ -415,13 +482,6 @@ export function PomodoroPage() {
                   ))}
                 </select>
               </label>
-              <button
-                type="button"
-                onClick={() => setReasonsOpen(true)}
-                className="shrink-0 rounded-lg border border-line px-2.5 py-1.5 text-[16px] text-ink-soft transition hover:border-accent/40 hover:text-accent"
-              >
-                {t("pomo.reasonsLink")}
-              </button>
             </div>
 
             <div className="flex items-center justify-center py-2">
