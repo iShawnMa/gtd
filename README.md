@@ -221,6 +221,10 @@ Every push runs `.github/workflows/ci.yml` on Node 22: `npm ci` → typecheck �
 node scripts/i18n-check.cjs   # reports missing keys and keys used in code but not defined
 ```
 
+## Security
+
+The app is unauthenticated until you set `GTD_PIN` and `GTD_AUTH_SECRET`. Read [SECURITY.md](SECURITY.md) ([简体中文](SECURITY.zh-CN.md)) before exposing it to the internet.
+
 ## License
 
 [MIT](LICENSE)

@@ -56,7 +56,7 @@ npm start
 
 > **注意**：`next dev` 和 `next build` 会读 `.env.local`，但 **`node server.js` 与 pm2 托管的 standalone 不读**。生产环境要把 `GTD_PIN`、`GTD_AUTH_SECRET`、`GTD_DATA_DIR` 注入进程环境，否则鉴权会静默失效、所有接口对外裸奔，而界面看上去完全正常。
 
-> ⚠️ **安全**：不设 `GTD_PIN` 时，所有接口（含整份状态覆盖写入）对任何能连到端口的人开放。这只适合本机开发。对外暴露前请按下面的部署章节配置，细节见 [SECURITY.md](SECURITY.md)。
+> ⚠️ **安全**：不设 `GTD_PIN` 时，所有接口（含整份状态覆盖写入）对任何能连到端口的人开放。这只适合本机开发。对外暴露前请按下面的部署章节配置，细节见 [SECURITY.zh-CN.md](SECURITY.zh-CN.md)。
 
 ## 数据
 
@@ -219,6 +219,10 @@ npm run lint       # eslint
 ```bash
 node scripts/i18n-check.cjs   # 报告缺 key 以及代码里用到但没定义的 key
 ```
+
+## 安全
+
+不设置 `GTD_PIN` 与 `GTD_AUTH_SECRET` 时应用是「无鉴权」的。对外暴露前请先读 [SECURITY.zh-CN.md](SECURITY.zh-CN.md)（[English](SECURITY.md)）。
 
 ## 许可证
 
